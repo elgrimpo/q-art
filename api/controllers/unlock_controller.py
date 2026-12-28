@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from novita_client import NovitaClient, V3TaskResponseStatus
 from PIL import Image
 
-from api.controllers.images_controller import update_image
+from api.controllers.images_controller import require_saved_variants, update_image
 
 load_dotenv()
 
@@ -134,6 +134,8 @@ async def unlock_image(image_id: str, stripe_session_id: str | None, user_id: st
     if image.get("unlocked"):
         image["_id"] = str(image["_id"])
         return image
+
+    require_saved_variants(image)
 
     # Verify payment authority
     if stripe_session_id:

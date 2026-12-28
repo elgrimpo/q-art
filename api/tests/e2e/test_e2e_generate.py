@@ -91,9 +91,8 @@ async def test_generate_produces_scannable_image(mongo_db):
 
             data = await _await_generation(client, job_id, headers)
 
-        assert "image_url" in data, "Response missing image_url"
+        assert "image_url" not in data, "Locked response exposes its original"
         assert "watermarked_image_url" in data, "Response missing watermarked_image_url"
-        assert data["image_url"].startswith("https://"), "image_url is not an HTTPS URL"
         assert data["watermarked_image_url"].startswith("https://"), \
             "watermarked_image_url is not an HTTPS URL"
 
@@ -104,7 +103,7 @@ async def test_generate_produces_scannable_image(mongo_db):
         db_doc = await mongo_db["images"].find_one({"_id": ObjectId(image_id)})
         assert db_doc is not None, f"Image {image_id} not found in QART.images"
         assert db_doc["user_id"] == guest_id
-        assert db_doc["image_url"] == data["image_url"]
+        assert db_doc["image_url"].startswith("https://")
         assert db_doc["style_id"] == style_id
 
     finally:

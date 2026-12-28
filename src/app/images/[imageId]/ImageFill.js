@@ -1,6 +1,7 @@
 'use client'
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import { observePreviewPaint } from "@/_utils/previewMetrics";
 import { Box, CardMedia, Skeleton, Chip, IconButton } from "@mui/material";
 import LockIcon from "@mui/icons-material/Lock";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
@@ -8,6 +9,11 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
 export default function ImageFill({ image, sx, onPrev, onNext, topOverlay, maxHeight }) {
   const imageUrl = image?.unlocked ? image?.image_url : image?.watermarked_image_url;
+  const media = useRef(null);
+  useEffect(() => {
+    if (image?.unlocked) return undefined;
+    return observePreviewPaint(media.current, image?._id);
+  }, [image?._id, image?.unlocked, imageUrl]);
   // Real aspect ratio, letterboxed via objectFit:contain instead of force-
   // cropped — matches the myCodes grid fix. `maxHeight` (modal contexts
   // only) clamps a tall portrait image's box height; contain still shows
@@ -54,6 +60,7 @@ export default function ImageFill({ image, sx, onPrev, onNext, topOverlay, maxHe
       ) : (
         <CardMedia
           component="img"
+          ref={media}
           image={imageUrl}
           sx={{
             display: "block",

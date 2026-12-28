@@ -17,3 +17,6 @@ if (typeof window !== 'undefined') {
 }
 
 import '@testing-library/jest-dom'
+
+// jsdom lacks the browser UUID API used for generation clicks.
+if (!globalThis.crypto.randomUUID) globalThis.crypto.randomUUID = require("node:crypto").randomUUID;

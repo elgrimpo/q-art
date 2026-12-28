@@ -52,7 +52,7 @@ test('does a full-page navigation on successful verification so the layout re-re
   const assignMock = jest.fn()
   Object.defineProperty(window, 'location', {
     configurable: true,
-    value: { assign: assignMock },
+    value: { href: originalLocation.href, assign: assignMock },
   })
 
   try {

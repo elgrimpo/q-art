@@ -1,0 +1,261 @@
+{
+  "audience": "internal",
+  "styles": {
+    "Papercut": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:113304@122386",
+          "source": "Paper_quilling_88102",
+          "weight": 0.6
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "chinese-art": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:12597@14856",
+          "source": "MoXinV1_12781",
+          "weight": 0.5
+        },
+        {
+          "model": "civitai:76637@90181",
+          "source": "wuxia2_62008",
+          "weight": 0.5
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "cyberpunk": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:77121@81907",
+          "source": "CyberPunkAI_56082",
+          "weight": 0.2
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "doodle-art": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:151885@169877",
+          "source": "TUYA5_129115",
+          "weight": 0.5
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "expressionism": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:154185@172760",
+          "source": "Painting_131556",
+          "weight": 0.6
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "ghibli": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:6526@7657",
+          "source": "ghibli_style_offset_10272",
+          "weight": 0.5
+        },
+        {
+          "model": "civitai:54233@102828",
+          "source": "Pyramid lora_Ghibli_n3_72103",
+          "weight": 0.5
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "ink": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:73305@78018",
+          "source": "zyd232_InkStyle_v1_0_53697",
+          "weight": 0.1
+        },
+        {
+          "model": "civitai:78605@83390",
+          "source": "Ink scenery_57029",
+          "weight": 0.3
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "low-poly-art": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:234324@264506",
+          "source": "ral-polygon-sd15_205894",
+          "weight": 0.8
+        }
+      ],
+      "model": "civitai:25694@134065",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "epicrealism_pureEvolutionV5_97793.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "oil-painting": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:84542@94277",
+          "source": "bichu-v0612_65240",
+          "weight": 0.6
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "photography": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:140993@156286",
+          "source": "epiCRealLife_117118",
+          "weight": 0.8
+        }
+      ],
+      "model": "civitai:15003@198401",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "cyberrealistic_v40_151857.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "ukiyo-e": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "vector-art": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:63556@68115",
+          "source": "0mib3(gut auf 1)_47645",
+          "weight": 0.9
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "watercolor": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:16055@21173",
+          "source": "Colorwater_v4",
+          "weight": 0.5
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    }
+  }
+}

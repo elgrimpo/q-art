@@ -1,3 +1,5 @@
+import qrcode
+from types import SimpleNamespace
 # Libraries Import
 import requests as requests
 import datetime
@@ -99,6 +101,25 @@ def fit_qr_to_canvas(qr_base64: str, width: int, height: int) -> str:
 # ---------------------------------------------------------------------------- #
 
 
+def prepare_qr_guide(website):
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        box_size=10,
+        border=4,
+    )
+    qr.add_data(normalize_qr_url(website))
+
+    qr_image = qr.make_image(fill_color="black", back_color="white")
+
+    buffer = BytesIO()
+    # PNG (lossless) keeps the QR edges crisp — JPEG compression softens the
+    # sharp module borders that ControlNet depends on, hurting scannability.
+    qr_image.save(buffer, format="PNG")
+    buffer.seek(0)
+    return base64.b64encode(buffer.getvalue()).decode("ascii"), qr.modules_count
+
+
 def prepare_img2img_request(
     prompt,
     negative_prompt,
@@ -111,6 +132,7 @@ def prepare_img2img_request(
     style_modifier: float = 0,
 ):
     user_prompt = prompt.strip()
+    style_prompt = (style_prompt or "").lstrip(", ")
     filler = f", {QUALITY_SUFFIX}" if len(user_prompt.split()) < SHORT_PROMPT_THRESHOLD else ""
     full_prompt = f"{user_prompt}{filler}, {style_prompt}" if style_prompt else f"{user_prompt}{filler}"
 
@@ -171,6 +193,21 @@ def prepare_img2img_request(
     )
 
     return req
+
+
+def prepare_runware_request(*args, **kwargs):
+    request = prepare_img2img_request(*args, **kwargs)
+    request["loras"] = [
+        {"model_name": item.model_name, "strength": float(item.strength)}
+        for item in request["loras"]
+    ]
+    request["controlnet_units"] = [
+        {key: getattr(item, key) for key in (
+            "image_base64", "model_name", "strength", "guidance_start", "guidance_end",
+        )}
+        for item in request["controlnet_units"]
+    ]
+    return request
 
 
 # ---------------------------------------------------------------------------- #
@@ -277,11 +314,14 @@ def create_watermark(image, modules_count):
 def prepare_doc(
     req, seed, website, qr_weight, user_id, prompt, style_prompt, style_title, style_id=None
 ):
+    brightness = req["controlnet_units"][0]
+    if isinstance(brightness, dict):
+        brightness = SimpleNamespace(**brightness)
     # sampler_name = req["sampler_name"]
-    # control_mode_0 = req["controlnet_units"][0].control_mode.value
-    model_0 = req["controlnet_units"][0].model_name
-    # module_0 = req["controlnet_units"][0].module.value
-    # resize_mode_0 = req["controlnet_units"][0].resize_mode.value
+    # control_mode_0 = brightness.control_mode.value
+    model_0 = brightness.model_name
+    # module_0 = brightness.module.value
+    # resize_mode_0 = brightness.resize_mode.value
 
     # control_mode_1 = req["controlnet_units"][1].control_mode.value
     # model_1 = req["controlnet_units"][1].model_name
@@ -311,18 +351,18 @@ def prepare_doc(
             # control_mode=control_mode_0,
             model=model_0,
             # module=module_0,
-            weight=req["controlnet_units"][0].strength,
-            guidance_start=req["controlnet_units"][0].guidance_start,
-            guidance_end=req["controlnet_units"][0].guidance_end,
+            weight=brightness.strength,
+            guidance_start=brightness.guidance_start,
+            guidance_end=brightness.guidance_end,
             # resize_mode=resize_mode_0,
         ),
         # controlnet1=ControlNet(
         #     # control_mode=control_mode_1,
         #     model=model_1,
         #     # module=module_1,
-        #     weight=req["controlnet_units"][0].strength,
-        #     guidance_start=req["controlnet_units"][0].guidance_start,
-        #     guidance_end=req["controlnet_units"][0].guidance_end,
+        #     weight=brightness.strength,
+        #     guidance_start=brightness.guidance_start,
+        #     guidance_end=brightness.guidance_end,
         #     # resize_mode=resize_mode_1,
         # ),
     )

@@ -78,23 +78,22 @@ async def authenticate_user(user_auth: UserAuth):
                     {"$push": {"auth_providers": new_provider}},
                 )
 
-            # If guest_id provided, transfer any images
-            if user_auth.guest_id and user_auth.guest_id.startswith('guest_'):
-                result = await images.update_many(
-                    {"user_id": user_auth.guest_id},
-                    {"$set": {"user_id": str(user_exists["_id"])}}
-                )
+            user_id = user_exists["_id"]
         # ---------------------------- USER DOES NOT EXIST --------------------------- #
         else:
             # Create new user
             result = await users.insert_one(user_data)
 
-            # If guest_id provided, transfer any images to the new user
-            if user_auth.guest_id and user_auth.guest_id.startswith('guest_'):
-                result = await images.update_many(
-                    {"user_id": user_auth.guest_id},
-                    {"$set": {"user_id": str(result.inserted_id)}}
-                )
+            user_id = result.inserted_id
+
+        if user_auth.guest_id and user_auth.guest_id.startswith("guest_"):
+            from api.controllers.runware_jobs import transfer_guest_jobs
+
+            await transfer_guest_jobs(user_auth.guest_id, str(user_id))
+            await images.update_many(
+                {"user_id": user_auth.guest_id},
+                {"$set": {"user_id": str(user_id)}},
+            )
 
         return JSONResponse(content={"message": "User authenticated successfully"})
     except Exception:

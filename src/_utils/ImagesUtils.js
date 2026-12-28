@@ -74,7 +74,7 @@ export const getImages = async (params) => {
 /*                              START GENERATION                              */
 /* -------------------------------------------------------------------------- */
 
-export const startGeneration = async (generateFormValues, user) => {
+export const startGeneration = async (generateFormValues, user, key = crypto.randomUUID()) => {
   const token = await getBackendToken();
   // style_title is kept client-side for display/local logic (e.g. seed-reset
   // comparisons) but the backend resolves the canonical title from the DB —
@@ -84,14 +84,21 @@ export const startGeneration = async (generateFormValues, user) => {
     ...rest,
     qr_weight: Math.round(Number(generateFormValues.qr_weight) || 0),
   };
-  const queryParams = new URLSearchParams(payload);
-  const url = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/generate/start?${queryParams.toString()}`;
+  const url = process.env.NEXT_PUBLIC_BACKEND_URL + "/api/generate/start";
 
-  const response = await fetch(url, {
+  const submit = () => fetch(url, {
     method: "POST",
     credentials: "include",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      "Idempotency-Key": key,
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15000),
   });
+  // A lost acknowledgement can still mean the API accepted this click.
+  const response = await submit().catch(() => submit());
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     const detail = data?.detail || "GenerationFailed";
@@ -105,6 +112,18 @@ export const startGeneration = async (generateFormValues, user) => {
 /* -------------------------------------------------------------------------- */
 /*                            GET GENERATION PROGRESS                         */
 /* -------------------------------------------------------------------------- */
+
+export const retryGenerationSave = async (jobId) => {
+  const token = await getBackendToken();
+  const response = await fetch(
+    process.env.NEXT_PUBLIC_BACKEND_URL + "/api/generate/retry-save/" + encodeURIComponent(jobId),
+    { method: "POST", headers: { Authorization: "Bearer " + token }, cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new Error(response.status === 410 ? "SaveExpired" : "SaveRetryFailed");
+  }
+  return response.json();
+};
 
 export const getGenerationProgress = async (jobId) => {
   const token = await getBackendToken();

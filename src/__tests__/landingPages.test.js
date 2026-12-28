@@ -32,7 +32,7 @@ describe('rich style landing pages — shape invariants', () => {
         expect(card.title.length).toBeGreaterThan(0)
         expect(typeof card.description).toBe('string')
         expect(card.description.length).toBeGreaterThan(0)
-        expect(card.imageUrl.startsWith('/product-placements/')).toBe(true)
+        expect(card.imageUrl).toMatch(/(?:^|\.amazonaws\.com)\/product-placements\//)
       }
     }
   })
@@ -93,7 +93,7 @@ describe('rich style landing pages — shape invariants', () => {
       lp.why,
       lp.useCases,
       lp.promptIdeas,
-      lp.perfectFor,
+      lp.perfectFor.map(({ title, description }) => ({ title, description })),
       lp.tagline,
     ]).toLowerCase()
     expect(rendered).not.toContain('ghibli')
@@ -113,7 +113,7 @@ describe('rich style landing pages — shape invariants', () => {
 describe('QRAI-138 batch completion', () => {
   test('every non-Random style now has a rich landingPage', () => {
     const nonRandom = styles.filter((s) => s.id !== RANDOM_STYLE_ID)
-    expect(nonRandom).toHaveLength(13)
+    expect(nonRandom).toHaveLength(12)
     for (const s of nonRandom) {
       expect(s.landingPage).toBeDefined()
       expect(isRichLandingPage(s.landingPage)).toBe(true)

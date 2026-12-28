@@ -1,12 +1,16 @@
+import asyncio
 import logging
 import os
 
 import stripe
 from bson import ObjectId
+from bson.errors import InvalidId
 from fastapi import HTTPException
 from dotenv import load_dotenv
 import motor.motor_asyncio as motor
 import certifi
+
+from api.controllers.images_controller import require_checkout_original, require_saved_variants
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -34,9 +38,27 @@ async def mark_image_unlock_paid(image_id: str):
         raise HTTPException(status_code=500, detail="Failed to record unlock pending")
 
 
-def create_unlock_checkout_session(image_id: str, user_id: str):
+async def create_unlock_checkout_session(image_id: str, user_id: str):
     try:
-        session = stripe.checkout.Session.create(
+        object_id = ObjectId(image_id)
+    except (InvalidId, TypeError):
+        raise HTTPException(404, "Image not found") from None
+    image_id = str(object_id)
+    image = await _images.find_one(
+        {"_id": object_id},
+        projection={"user_id": 1, "unlocked": 1, "unlock_pending": 1, "image_url": 1, "watermarked_image_url": 1},
+    )
+    if image is None:
+        raise HTTPException(404, "Image not found")
+    if image.get("user_id") != user_id:
+        raise HTTPException(403, "Not authorized")
+    if image.get("unlocked") or image.get("unlock_pending"):
+        raise HTTPException(409, "This purchase has already been recorded")
+    require_saved_variants(image)
+    await require_checkout_original(image_id)
+    try:
+        session = await asyncio.to_thread(
+            stripe.checkout.Session.create,
             line_items=[{"price": unlock_price_id, "quantity": 1}],
             mode="payment",
             success_url=(

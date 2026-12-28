@@ -245,6 +245,8 @@ async def test_get_image_found(mock_db):
         "_id": ObjectId(FAKE_IMAGE_ID),
         "user_id": FAKE_USER_ID,
         "prompt": "a dragon",
+        "image_url": "https://example.com/clean.png",
+        "watermarked_image_url": "https://example.com/preview.png",
     }
     mock_db.__getitem__.return_value.find_one = AsyncMock(return_value=image_doc)
 
@@ -252,9 +254,11 @@ async def test_get_image_found(mock_db):
 
     assert result["_id"] == FAKE_IMAGE_ID
     assert result["prompt"] == "a dragon"
-    mock_db.__getitem__.return_value.find_one.assert_awaited_once_with(
-        {"_id": ObjectId(FAKE_IMAGE_ID)}
-    )
+    assert "image_url" not in result
+    assert result["watermarked_image_url"] == image_doc["watermarked_image_url"]
+    query = mock_db.__getitem__.return_value.find_one.call_args.args[0]
+    assert query["_id"] == ObjectId(FAKE_IMAGE_ID)
+    assert query["$or"][1]["unlocked"] is True
 
 
 @patch("api.controllers.images_controller.db")

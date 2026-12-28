@@ -98,6 +98,32 @@ async def upload_image_to_s3(image, object_name, s3_bucket_name):
         logger.error("S3 upload failed", exc_info=True)
         raise HTTPException(status_code=500, detail="S3 upload failed")
 
+def require_saved_variants(image):
+    if not all(
+        isinstance(image.get(field), str) and image[field].strip()
+        for field in ("image_url", "watermarked_image_url")
+    ):
+        raise HTTPException(409, "Image is still being saved")
+
+
+async def require_checkout_original(image_id):
+    try:
+        async with asyncio.timeout(8):
+            async with s3_session.client(
+                "s3",
+                aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+                aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+            ) as s3_client:
+                original = await s3_client.head_object(
+                    Bucket=s3_bucket_name, Key=f"{image_id}.png",
+                )
+    except Exception as exc:
+        logger.warning("Checkout original unavailable for image %s (%s)", image_id, type(exc).__name__)
+        raise HTTPException(503, "Image is currently unavailable for purchase") from None
+    if not original.get("ContentLength", 0):
+        raise HTTPException(503, "Image is currently unavailable for purchase")
+
+
 # ---------------------------------------------------------------------------- #
 #                                 UPDATE IMAGE                                 #
 # ---------------------------------------------------------------------------- #
@@ -132,20 +158,33 @@ async def update_image(document_id, update_data):
 # ---------------------------------------------------------------------------- #
 
 
+def public_image(image):
+    result = dict(image)
+    result["_id"] = str(result["_id"])
+    if not result.get("unlocked"):
+        result.pop("image_url", None)
+    return result
+
+
+PUBLISHED_IMAGE = {
+    "$or": [
+        {"watermarked_image_url": {"$type": "string", "$ne": ""}},
+        {"unlocked": True, "image_url": {"$type": "string", "$ne": ""}},
+    ],
+}
+
+
 async def get_image(id):
     try:
         object_id = ObjectId(id)
 
         # Query DB for image._id
-        image = await db["images"].find_one({"_id": object_id})
+        image = await db["images"].find_one({"_id": object_id, **PUBLISHED_IMAGE})
 
         if not image:
             raise HTTPException(status_code=404, detail=f"Image with id {id} not found")
 
-        # Convert ObjectIds to strings
-        image["_id"] = str(image["_id"])
-
-        return image
+        return public_image(image)
 
     except HTTPException as http_exception:
         raise http_exception
@@ -175,6 +214,8 @@ async def get_images(
         query = createImagesFilterQuery(
             likes, time_period, image_style, user_id, exclude_user_id, featured=featured
         )
+
+        query.update(PUBLISHED_IMAGE)
 
         # Calculate the offset based on the current page
         offset = (page - 1) * images_per_page
@@ -206,11 +247,7 @@ async def get_images(
         # Convert the images to a list
         images_list = await images_result.to_list(length=images_per_page)
 
-        # Convert ObjectIds to strings
-        for image in images_list:
-            image["_id"] = str(image["_id"])
-
-        return images_list
+        return [public_image(image) for image in images_list]
 
     except Exception as e:
         raise HTTPException(status_code=409, detail=str(e))

@@ -76,7 +76,7 @@ test('gives up after repeated poll failures exceed the retry allowance', async (
   expect(onSucceeded).not.toHaveBeenCalled()
 }, 15000)
 
-test('gives up after ~2 minutes without a terminal status', async () => {
+test('gives up after ~5 minutes without a terminal status', async () => {
   mockGetGenerationProgress.mockResolvedValue({ status: 'processing', percent: 10 })
   let now = 1000000
   const dateSpy = jest.spyOn(Date, 'now').mockImplementation(() => now)
@@ -86,7 +86,7 @@ test('gives up after ~2 minutes without a terminal status', async () => {
   renderHook(() => useGenerationPolling('job-5', { onSucceeded, onFailed }))
   await waitFor(() => expect(mockGetGenerationProgress).toHaveBeenCalledTimes(1))
 
-  now += 121000
+  now += 301000
   try {
     await waitFor(() => expect(onFailed).toHaveBeenCalled(), { timeout: 5000 })
   } finally {
@@ -169,4 +169,20 @@ test('resets percent to initialPercent when jobId changes on a live instance', a
   // Percent must reset to initialPercent (0) as soon as the jobId changes,
   // not linger at the previous job's last-known value.
   await waitFor(() => expect(result.current).toBe(0))
+})
+
+
+test('reports an early preview once and continues polling until publication', async () => {
+  const available = { status: 'processing', percent: 70, preview_available: true, preview_score: 94 }
+  mockGetGenerationProgress
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce(available)
+    .mockResolvedValueOnce({ status: 'succeeded', percent: 100, result: { _id: 'saved' } })
+  const onPreview = jest.fn()
+  const onSucceeded = jest.fn()
+  renderHook(() => useGenerationPolling('early-job', { onPreview, onSucceeded }))
+  await waitFor(() => expect(onPreview).toHaveBeenCalledWith({ jobId: 'early-job', score: 94 }))
+  expect(onSucceeded).not.toHaveBeenCalled()
+  await waitFor(() => expect(onSucceeded).toHaveBeenCalledWith({ _id: 'saved' }), { timeout: 4500 })
+  expect(onPreview).toHaveBeenCalledTimes(1)
 })

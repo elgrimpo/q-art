@@ -38,15 +38,31 @@ def _unlock_event(image_id=FAKE_IMAGE_ID, user_id=FAKE_USER_ID, payment_intent=F
 
 # --- create_unlock_checkout_session ---
 
+@pytest.fixture
+def checkout_image(monkeypatch):
+    from api.controllers import payment_controller
+
+    collection = MagicMock()
+    collection.find_one = AsyncMock(return_value={
+        "user_id": FAKE_USER_ID, "image_url": "https://example.com/original.png",
+        "watermarked_image_url": "https://example.com/preview.png",
+    })
+    monkeypatch.setattr(payment_controller, "_images", collection)
+    check = AsyncMock()
+    monkeypatch.setattr(payment_controller, "require_checkout_original", check)
+    return collection, check
+
+
 @patch("api.controllers.payment_controller.stripe.checkout.Session.create")
-def test_create_unlock_checkout_returns_session_url(mock_create):
+async def test_create_unlock_checkout_returns_session_url(mock_create, checkout_image):
     mock_session = MagicMock()
     mock_session.url = "https://checkout.stripe.com/pay/cs_test_abc"
     mock_create.return_value = mock_session
 
-    result = create_unlock_checkout_session(FAKE_IMAGE_ID, FAKE_USER_ID)
+    result = await create_unlock_checkout_session(FAKE_IMAGE_ID, FAKE_USER_ID)
 
     assert result == {"session_url": "https://checkout.stripe.com/pay/cs_test_abc"}
+    checkout_image[1].assert_awaited_once_with(FAKE_IMAGE_ID)
     call_kwargs = mock_create.call_args.kwargs
     assert call_kwargs["metadata"]["image_id"] == FAKE_IMAGE_ID
     assert call_kwargs["client_reference_id"] == FAKE_USER_ID
@@ -55,11 +71,31 @@ def test_create_unlock_checkout_returns_session_url(mock_create):
 
 
 @patch("api.controllers.payment_controller.stripe.checkout.Session.create")
-def test_create_unlock_checkout_stripe_error_raises_500(mock_create):
+async def test_create_unlock_checkout_stripe_error_raises_500(mock_create, checkout_image):
     mock_create.side_effect = Exception("Stripe down")
     with pytest.raises(HTTPException) as exc_info:
-        create_unlock_checkout_session(FAKE_IMAGE_ID, FAKE_USER_ID)
+        await create_unlock_checkout_session(FAKE_IMAGE_ID, FAKE_USER_ID)
     assert exc_info.value.status_code == 500
+
+
+@pytest.mark.parametrize("failure, status", [
+    ("pending", 404), ("wrong_owner", 403), ("missing_preview", 409), ("missing_original", 503),
+])
+@patch("api.controllers.payment_controller.stripe.checkout.Session.create")
+async def test_checkout_rejects_before_stripe(mock_create, checkout_image, failure, status):
+    collection, check = checkout_image
+    if failure == "pending":
+        collection.find_one.return_value = None
+    elif failure == "wrong_owner":
+        collection.find_one.return_value["user_id"] = "other"
+    elif failure == "missing_preview":
+        collection.find_one.return_value.pop("watermarked_image_url")
+    else:
+        check.side_effect = HTTPException(503)
+    with pytest.raises(HTTPException) as exc_info:
+        await create_unlock_checkout_session(FAKE_IMAGE_ID, FAKE_USER_ID)
+    assert exc_info.value.status_code == status
+    mock_create.assert_not_called()
 
 
 # --- stripe_webhook (signature) ---

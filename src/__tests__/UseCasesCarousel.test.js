@@ -1,107 +1,28 @@
 import React from 'react'
-import { render, screen, act, fireEvent } from '@testing-library/react'
-
-let capturedSwipeConfig = null
-jest.mock('react-swipeable', () => ({
-  useSwipeable: (config) => {
-    capturedSwipeConfig = config
-    return {}
-  },
-}))
-
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import UseCasesCarousel from '../app/(main_pages)/generate/UseCasesCarousel'
+import { stylesWithLandingPage } from '../_utils/ImageStyles'
 
-afterEach(() => {
-  capturedSwipeConfig = null
+jest.mock('@/_components/UseCaseModal', () => function MockUseCaseModal({ open, items, index }) {
+  return open ? <section role="dialog">{items[index].category}</section> : null
 })
 
-test('renders the first use case as the center card initially', () => {
+test('renders one scrollable card for every published use case', () => {
   render(<UseCasesCarousel />)
-  expect(screen.getByText('Restaurants & Food Trucks')).toBeInTheDocument()
+  const cards = stylesWithLandingPage().flatMap((style) => style.landingPage.perfectFor || [])
+  expect(screen.getAllByAltText(/ QR code example$/)).toHaveLength(cards.length)
+  expect(screen.getByRole('button', { name: 'Previous' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument()
 })
 
-test('swiping left advances to the next use case', () => {
+test('opens the selected card and allows keyboard navigation and dismissal', () => {
   render(<UseCasesCarousel />)
-  act(() => {
-    capturedSwipeConfig.onSwipedLeft()
-  })
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-})
-
-test('swiping right goes to the previous use case, wrapping to the last', () => {
-  render(<UseCasesCarousel />)
-  act(() => {
-    capturedSwipeConfig.onSwipedRight()
-  })
-  expect(screen.getByText('Apparel & Merch')).toBeInTheDocument()
-})
-
-test('auto-advances to the next use case after 4.5s', () => {
-  jest.useFakeTimers()
-  render(<UseCasesCarousel />)
-  expect(screen.getByText('Restaurants & Food Trucks')).toBeInTheDocument()
-
-  act(() => {
-    jest.advanceTimersByTime(4500)
-  })
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-  jest.useRealTimers()
-})
-
-test('stops auto-advancing after a manual chevron click', () => {
-  jest.useFakeTimers()
-  render(<UseCasesCarousel />)
-
-  fireEvent.click(screen.getByLabelText('Next'))
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-
-  act(() => {
-    jest.advanceTimersByTime(10000)
-  })
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-  jest.useRealTimers()
-})
-
-test('stops auto-advancing after a manual swipe', () => {
-  jest.useFakeTimers()
-  render(<UseCasesCarousel />)
-
-  act(() => {
-    capturedSwipeConfig.onSwipedLeft()
-  })
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-
-  act(() => {
-    jest.advanceTimersByTime(10000)
-  })
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-  jest.useRealTimers()
-})
-
-test('stops auto-advancing after a dot indicator click', () => {
-  jest.useFakeTimers()
-  render(<UseCasesCarousel />)
-
-  fireEvent.click(screen.getByLabelText('Go to Weddings & Stationery'))
-  expect(screen.getByText('Weddings & Stationery')).toBeInTheDocument()
-
-  act(() => {
-    jest.advanceTimersByTime(10000)
-  })
-  expect(screen.getByText('Weddings & Stationery')).toBeInTheDocument()
-  jest.useRealTimers()
-})
-
-test('stops auto-advancing after clicking an adjacent card', () => {
-  jest.useFakeTimers()
-  render(<UseCasesCarousel />)
-
-  fireEvent.click(screen.getByAltText('Music & Nightlife QR code example'))
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-
-  act(() => {
-    jest.advanceTimersByTime(10000)
-  })
-  expect(screen.getByText('Music & Nightlife')).toBeInTheDocument()
-  jest.useRealTimers()
+  const images = screen.getAllByAltText(/ QR code example$/)
+  fireEvent.click(images[0])
+  const dialog = screen.getByRole('dialog')
+  expect(within(dialog).getByText(images[0].alt.replace(/ QR code example$/, ''))).toBeInTheDocument()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(within(dialog).getByText(images[1].alt.replace(/ QR code example$/, ''))).toBeInTheDocument()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

@@ -9,10 +9,12 @@ import "../../globals.css";
 import promptRandomizer from "@/_utils/PromptGenerator";
 import { useStore } from "@/store";
 import SimpleDialog from "@/_components/SimpleDialog";
+import SavingGenerationPreview from "@/_components/SavingGenerationPreview";
 import GenerationFormFields from "./(formComponents)/GenerationFormFields";
 import GeneratingLoader from "./(formComponents)/GeneratingLoader";
-import { startGeneration } from "@/_utils/ImagesUtils";
+import { retryGenerationSave, startGeneration } from "@/_utils/ImagesUtils";
 import { useGenerationPolling } from "@/_utils/useGenerationPolling";
+import { rememberPreviewJob } from "@/_utils/previewMetrics";
 import { selectRandomStyle, RANDOM_STYLE_ID, styles } from "@/_utils/ImageStyles";
 
 function nextGenerationNumber() {
@@ -47,6 +49,10 @@ function GenerateForm() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitDisabled, setSubmitDisabled] = useState(true);
   const [jobId, setJobId] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [saveError, setSaveError] = useState(false);
+  const [pollRevision, setPollRevision] = useState(0);
+  const savingPreview = (generatingImage || saveError) && preview?.jobId === jobId ? preview : null;
 
   // Measure the form box's natural height while it's showing the fields, so
   // switching into the loading state can lock to that height instead of
@@ -153,24 +159,23 @@ function GenerateForm() {
   };
 
   const percent = useGenerationPolling(jobId, {
-    onSucceeded: async (image) => {
+    onPreview: setPreview,
+    pollRevision,
+    onSucceeded: (image) => {
       setGeneratingImage(false);
+      setSaveError(false);
       openAlert("success", "Image generated successfully!");
-
-      if (user?.is_guest) {
-        const newCredits = user.credits - 1;
-        const updated = await updateGuestCredits(newCredits);
-        if (updated) {
-          router.push(`/images/${image._id}?justGenerated=true`);
-        } else {
-          console.error("handleGenerate: Failed to update credits");
-          openAlert("error", "Failed to update credits. Please refresh the page.");
-        }
-      } else {
-        router.push(`/images/${image._id}?justGenerated=true`);
+      if (user?.is_guest && Number.isFinite(user.credits)) {
+        void updateGuestCredits(Math.max(0, user.credits - 1));
       }
+      router.push("/images/" + image._id + "?justGenerated=true");
     },
     onFailed: (error) => {
+      if (error.recoveryAction === "retry_save") {
+        setGeneratingImage(false);
+        setSaveError(true);
+        return;
+      }
       console.error("handleGenerate: Generation error:", error);
       if (error.message === "InsufficientCredits") {
         handleInsufficientCredits();
@@ -181,13 +186,37 @@ function GenerateForm() {
     },
   });
 
+  const submitting = useRef(false);
+  const handleRetrySave = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      await retryGenerationSave(jobId);
+      setSaveError(false);
+      setGeneratingImage(true);
+      setPollRevision((value) => value + 1);
+    } catch (error) {
+      if (error.message === "SaveExpired") setSaveError(false);
+      openAlert("error", error.message === "SaveExpired"
+        ? "The saved preview expired. Generate a new image to try again."
+        : "Couldn’t restart saving. Please try again.");
+    } finally {
+      submitting.current = false;
+    }
+  };
   const handleGenerate = async () => {
+    if (submitting.current || generatingImage) return;
+    submitting.current = true;
+    setPreview(null);
+    setSaveError(false);
     setGeneratingImage(true);
     try {
+      const startedAt = performance.now();
+      const requestId = crypto.randomUUID();
       const generationNumber = nextGenerationNumber();
       amplitude.track("Generate Image", {
         userId: user?.id,
-        url: generateFormValues.website,
+        request_id: requestId,
         style_title: generateFormValues.style_title,
         qr_weight: generateFormValues.qr_weight,
         isGuest: user?.is_guest || false,
@@ -205,7 +234,10 @@ function GenerateForm() {
         };
       }
 
-      const { job_id } = await startGeneration(generateForm, user);
+      const { job_id } = await startGeneration(generateForm, user, requestId);
+      rememberPreviewJob(job_id, {
+        startedAt, requestId, styleId: generateForm.style_id, entryPoint: "generate",
+      });
       setJobId(job_id);
     } catch (error) {
       console.error("handleGenerate: Generation error:", error);
@@ -215,6 +247,8 @@ function GenerateForm() {
         openAlert("error", "Failed to generate image. Please try again.");
       }
       setGeneratingImage(false);
+    } finally {
+      submitting.current = false;
     }
   };
 
@@ -229,11 +263,14 @@ function GenerateForm() {
           borderRadius: "16px",
           width: "100%",
           boxSizing: "border-box",
-          padding: generatingImage && formHeight ? 0 : { xs: 2, sm: 3 },
-          ...(generatingImage && formHeight ? { height: `${formHeight}px` } : {}),
+          padding: generatingImage && !savingPreview && formHeight ? 0 : { xs: 2, sm: 3 },
+          ...(generatingImage && !savingPreview && formHeight ? { height: `${formHeight}px` } : {}),
         }}
       >
-        {generatingImage ? (
+        {savingPreview && <SavingGenerationPreview key={jobId} {...savingPreview}
+          retrySave={saveError ? handleRetrySave : undefined} />}
+        {saveError && !savingPreview && <Button onClick={handleRetrySave}>Retry Save</Button>}
+        {generatingImage && !savingPreview ? (
           <GeneratingLoader fill={Boolean(formHeight)} percent={percent} />
         ) : (
           <Box sx={{ width: "100%" }}>
@@ -254,7 +291,7 @@ function GenerateForm() {
               size="large"
               fullWidth
               aria-label="generate"
-              disabled={submitDisabled}
+              disabled={submitDisabled || generatingImage}
               onClick={() => handleGenerate()}
               sx={{
     "&:not(.Mui-disabled)": {

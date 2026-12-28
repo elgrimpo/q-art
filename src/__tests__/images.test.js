@@ -29,6 +29,10 @@ afterEach(() => {
 // --------------------------------------------------------------------------
 
 describe('generateImage', () => {
+  beforeEach(() => {
+    if (!AbortSignal.timeout) AbortSignal.timeout = () => new AbortController().signal
+  })
+
   test('rejects with InsufficientCredits when backend returns that detail', async () => {
     fetch.mockResolvedValueOnce({
       json: () => Promise.resolve({ detail: 'Insufficient credits' }),
@@ -55,7 +59,7 @@ describe('generateImage', () => {
   })
 
   test('rejects with network error when fetch throws', async () => {
-    fetch.mockRejectedValueOnce(new Error('Network failure'))
+    fetch.mockRejectedValue(new Error('Network failure'))
 
     await expect(generateImage(FAKE_FORM, FAKE_USER)).rejects.toThrow('Network failure')
   })
@@ -67,12 +71,14 @@ describe('generateImage', () => {
     await expect(generateImage(FAKE_FORM, FAKE_USER)).resolves.toBeDefined()
   })
 
-  test('attaches Authorization header and omits user_id from query', async () => {
+  test('attaches Authorization and keeps QR data out of the URL', async () => {
     mockSucceeds({ _id: 'img_1' })
     await generateImage(FAKE_FORM, FAKE_USER)
     const [url, opts] = fetch.mock.calls[0]
     expect(opts.headers.Authorization).toBe('Bearer test-token')
-    expect(url).not.toContain('user_id=')
+    expect(url).toBe('http://backend/api/generate/start')
+    expect(JSON.parse(opts.body).website).toBe(FAKE_FORM.website)
+    expect(JSON.parse(opts.body)).not.toHaveProperty('user_id')
   })
 
   // qr_weight is sent to the backend as-is (rounded), on the same -2..+2
@@ -80,36 +86,36 @@ describe('generateImage', () => {
   test('rounds qr_weight to the nearest integer before sending', async () => {
     mockSucceeds({ _id: 'img_1' })
     await generateImage({ ...FAKE_FORM, qr_weight: 1.6 }, FAKE_USER)
-    const [url] = fetch.mock.calls[0]
-    const sent = new URL(url).searchParams.get('qr_weight')
+    const [, opts] = fetch.mock.calls[0]
+    const sent = JSON.parse(opts.body).qr_weight
     expect(Number(sent)).toBe(2)
   })
 
   test('defaults qr_weight to 0 when the form value is missing', async () => {
     mockSucceeds({ _id: 'img_1' })
     await generateImage(FAKE_FORM, FAKE_USER)
-    const [url] = fetch.mock.calls[0]
-    expect(new URL(url).searchParams.get('qr_weight')).toBe('0')
+    const [, opts] = fetch.mock.calls[0]
+    expect(JSON.parse(opts.body).qr_weight).toBe(0)
   })
 
-  test('forwards style_id and drops style_title from the query', async () => {
+  test('forwards style_id and drops style_title from the body', async () => {
     mockSucceeds({ _id: 'img_1' })
     await generateImage({ ...FAKE_FORM, style_id: 'abc123', style_title: 'Anime' }, FAKE_USER)
-    const [url] = fetch.mock.calls[0]
-    const params = new URL(url).searchParams
-    expect(params.get('style_id')).toBe('abc123')
-    expect(params.has('style_title')).toBe(false)
+    const [, opts] = fetch.mock.calls[0]
+    const params = JSON.parse(opts.body)
+    expect(params.style_id).toBe('abc123')
+    expect(params).not.toHaveProperty('style_title')
   })
 
   test('does not send loras/style_modifier/style_loras/sd_model — those are DB-resolved now', async () => {
     mockSucceeds({ _id: 'img_1' })
     await generateImage({ ...FAKE_FORM, style_id: 'abc123' }, FAKE_USER)
-    const [url] = fetch.mock.calls[0]
-    const params = new URL(url).searchParams
-    expect(params.has('loras')).toBe(false)
-    expect(params.has('style_modifier')).toBe(false)
-    expect(params.has('style_loras')).toBe(false)
-    expect(params.has('sd_model')).toBe(false)
+    const [, opts] = fetch.mock.calls[0]
+    const params = JSON.parse(opts.body)
+    expect(params).not.toHaveProperty('loras')
+    expect(params).not.toHaveProperty('style_modifier')
+    expect(params).not.toHaveProperty('style_loras')
+    expect(params).not.toHaveProperty('sd_model')
   })
 })
 

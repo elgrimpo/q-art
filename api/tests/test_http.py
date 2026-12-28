@@ -186,9 +186,10 @@ async def test_generate_start_requires_auth():
     assert response.status_code == 401
 
 
+@pytest.mark.parametrize("encoding", ["params", "json"])
 @patch("api.main.start_generation", new_callable=AsyncMock)
 @patch("api.main.get_style", new_callable=AsyncMock)
-async def test_generate_start_returns_job_id(mock_get_style, mock_start_generation):
+async def test_generate_start_returns_job_id(mock_get_style, mock_start_generation, encoding):
     from api.schemas.schemas import Style
 
     mock_get_style.return_value = Style(
@@ -211,7 +212,7 @@ async def test_generate_start_returns_job_id(mock_get_style, mock_start_generati
         "style_id": "507f1f77bcf86cd799439099",
     }
     async with _client() as client:
-        response = await client.post("/api/generate/start", params=params, headers=_guest_auth_headers())
+        response = await client.post("/api/generate/start", headers=_guest_auth_headers(), **{encoding: params})
 
     assert response.status_code == 200
     body = response.json()

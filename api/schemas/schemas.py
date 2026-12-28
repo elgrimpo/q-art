@@ -50,6 +50,15 @@ class UserAuth(BaseModel):
     guest_id: Optional[str] = None
     picture: Optional[str] = None
 
+class GenerateInput(BaseModel):
+    website: str = Field(min_length=1, max_length=2048)
+    style_id: str = Field(min_length=1, max_length=64)
+    prompt: str = Field(default="", max_length=500)
+    negative_prompt: str = Field(default="", max_length=500)
+    seed: int = Field(default=-1, ge=-1)
+    qr_weight: int = Field(default=0, ge=-2, le=2)
+
+
 class LoginCodeRequest(BaseModel):
     email: str
 

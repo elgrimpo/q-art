@@ -16,8 +16,10 @@ import { useRouter } from "next/navigation";
 import GenerationFormFields from "@/app/(main_pages)/generate/(formComponents)/GenerationFormFields";
 
 import { styles, selectRandomStyle, RANDOM_STYLE_ID } from "@/_utils/ImageStyles";
-import { startGeneration } from "@/_utils/ImagesUtils";
+import { retryGenerationSave, startGeneration } from "@/_utils/ImagesUtils";
 import { useGenerationPolling } from "@/_utils/useGenerationPolling";
+import SavingGenerationPreview from "@/_components/SavingGenerationPreview";
+import { rememberPreviewJob } from "@/_utils/previewMetrics";
 
 const GIF_URL =
   "https://i.giphy.com/media/v1.Y2lkPTc5MGI3NjExNXd0ZmY4N3VweW54ejIwN29yaGQxcmdtOWh5aGZuMG1wZW5mdHprYyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/R8dDMt8IgVvhK/giphy.gif";
@@ -57,10 +59,14 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
 
   const [formValues, setFormValues] = useState(() => initFormValues(image, isOwner));
 
+  const [preview, setPreview] = useState(null);
+  const saveError = generatingError && iterateSession?.saveError;
+  const savingPreview = (generating || saveError) && preview?.jobId === iterateSession?.jobId ? preview : null;
   const isActive = generating || generatingError;
 
   const percent = useGenerationPolling(generating ? iterateSession?.jobId : null, {
     initialPercent: iterateSession?.percent ?? 0,
+    onPreview: setPreview,
     onProgress: (p) => {
       if (iterateSession) {
         setIterateSession({ ...iterateSession, percent: p });
@@ -71,7 +77,9 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
       router.push(`/images/${newImage._id}`);
     },
     onFailed: (err) => {
-      if (iterateSession && isGenerationFailure(err)) {
+      if (iterateSession && err.recoveryAction === "retry_save") {
+        setIterateSession({ ...iterateSession, generating: false, error: true, saveError: true });
+      } else if (iterateSession && isGenerationFailure(err)) {
         setIterateSession({ ...iterateSession, generating: false, error: true });
       } else {
         clearIterateSession();
@@ -126,10 +134,16 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
     };
   };
 
-  const handleGenerate = async (trigger) => {
-    const payload = buildPayload(trigger);
+  const submitting = useRef(false);
+  const submit = async (trigger, payload, entryPoint = trigger) => {
+    if (submitting.current || generating) return;
+    submitting.current = true;
+    setPreview(null);
     try {
-      const { job_id } = await startGeneration(payload);
+      const startedAt = performance.now();
+      const requestId = crypto.randomUUID();
+      const { job_id } = await startGeneration(payload, undefined, requestId);
+      rememberPreviewJob(job_id, { startedAt, requestId, styleId: payload.style_id, entryPoint });
       setIterateSession({ imageId: image._id, generating: true, error: false, payload, trigger, jobId: job_id, percent: 0 });
     } catch (err) {
       if (isGenerationFailure(err)) {
@@ -137,22 +151,31 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
       } else {
         clearIterateSession();
       }
+    } finally {
+      submitting.current = false;
     }
   };
 
-  const handleRetry = async () => {
-    if (!iterateSession?.payload) return;
-    const { payload, trigger } = iterateSession;
+  const handleGenerate = (trigger) => submit(trigger, buildPayload(trigger));
+  const handleRetrySave = async () => {
+    if (!iterateSession?.jobId || submitting.current) return;
+    submitting.current = true;
     try {
-      const { job_id } = await startGeneration(payload);
-      setIterateSession({ imageId: image._id, generating: true, error: false, payload, trigger, jobId: job_id, percent: 0 });
-    } catch (err) {
-      if (isGenerationFailure(err)) {
-        setIterateSession({ imageId: image._id, generating: false, error: true, payload, trigger });
-      } else {
-        clearIterateSession();
+      await retryGenerationSave(iterateSession.jobId);
+      setIterateSession({ ...iterateSession, generating: true, error: false, saveError: false });
+    } catch (error) {
+      if (error.message === "SaveExpired") {
+        setIterateSession({ ...iterateSession, saveError: false });
       }
+      useStore.getState().openAlert("error", error.message === "SaveExpired"
+        ? "The saved preview expired. Generate a new image to try again."
+        : "Couldn’t restart saving. Please try again.");
+    } finally {
+      submitting.current = false;
     }
+  };
+  const handleRetry = () => {
+    if (iterateSession?.payload) return submit(iterateSession.trigger, iterateSession.payload, "retry");
   };
 
   const handleBackToImage = () => clearIterateSession();
@@ -175,7 +198,10 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
             overflow: "hidden",
           }}
         >
-          {!generatingError ? (
+          {savingPreview ? (
+            <SavingGenerationPreview key={savingPreview.jobId} {...savingPreview}
+              retrySave={saveError ? handleRetrySave : undefined} />
+          ) : !generatingError ? (
             <Box sx={{ position: "relative", aspectRatio: "1/1" }}>
               <Box
                 component="img"
@@ -218,11 +244,11 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
                 Something went wrong
               </Typography>
               <Typography variant="body2" sx={{ mb: 3, lineHeight: 1.45 }}>
-                Generation failed. You can retry or go back to the image.
+                {saveError ? "Your image couldn’t be saved." : "Generation failed. You can retry or go back to the image."}
               </Typography>
               <Stack direction="row" spacing={2}>
-                <Button variant="contained" color="primary" onClick={handleRetry}>
-                  Retry
+                <Button variant="contained" color="primary" onClick={saveError ? handleRetrySave : handleRetry}>
+                  {saveError ? "Retry Save" : "Retry"}
                 </Button>
                 <Button variant="outlined" color="primary" onClick={handleBackToImage}>
                   Back to image

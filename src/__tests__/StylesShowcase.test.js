@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { stylesWithLandingPage } from '../_utils/ImageStyles'
 import StylesShowcase from '../app/(main_pages)/generate/StylesShowcase'
 
 test('renders the section heading and subtitle', () => {
@@ -12,9 +13,9 @@ test('renders the section heading and subtitle', () => {
   ).toBeInTheDocument()
 })
 
-test('renders one card per style with a landing page (13 total)', () => {
+test('renders one card per style with a landing page', () => {
   render(<StylesShowcase />)
-  expect(screen.getAllByRole('link')).toHaveLength(13)
+  expect(screen.getAllByRole('link')).toHaveLength(stylesWithLandingPage().length)
 })
 
 test('each card links to its /styles/[slug] landing page', () => {

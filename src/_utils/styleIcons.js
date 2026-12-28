@@ -49,7 +49,10 @@ import FamilyRestroomOutlined from "@mui/icons-material/FamilyRestroomOutlined";
 import BakeryDiningOutlined from "@mui/icons-material/BakeryDiningOutlined";
 import InterestsOutlined from "@mui/icons-material/InterestsOutlined";
 
+import ApartmentOutlined from "@mui/icons-material/ApartmentOutlined";
+
 export const STYLE_ICONS = {
+  ApartmentOutlined,
   BrushOutlined,
   QrCode2Outlined,
   LocalPrintshopOutlined,
