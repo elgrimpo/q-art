@@ -4,8 +4,11 @@ import AmplitudeContextProvider from '../_context/amplitudeContext';
 import { useStore } from '../store';
 import * as amplitude from '@amplitude/analytics-browser';
 
+jest.mock('next/navigation', () => ({ usePathname: () => '/' }));
+
 jest.mock('@amplitude/analytics-browser', () => ({
   init: jest.fn(),
+  setOptOut: jest.fn(),
   track: jest.fn(),
   identify: jest.fn(),
   setUserId: jest.fn(),
@@ -15,6 +18,7 @@ jest.mock('@amplitude/analytics-browser', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
+  document.cookie = "qart_analytics_consent=granted; Path=/";
   window.history.replaceState({}, "", "/");
   useStore.setState({ user: {} });
 });
@@ -50,19 +54,19 @@ describe('AmplitudeContextProvider — identify', () => {
     expect(instance.set).toHaveBeenCalledWith('is_internal', true);
   });
 
-  it('skips identify for guest users', () => {
+  it('clears the stored user ID and skips identify for guests', () => {
     useStore.setState({ user: { _id: 'guest_123', is_guest: true } });
     render(<AmplitudeContextProvider><div /></AmplitudeContextProvider>);
 
-    expect(amplitude.setUserId).not.toHaveBeenCalled();
+    expect(amplitude.setUserId).toHaveBeenCalledWith(undefined);
     expect(amplitude.identify).not.toHaveBeenCalled();
   });
 
-  it('skips identify when user has no email', () => {
+  it('clears the stored user ID when the user has no email', () => {
     useStore.setState({ user: {} });
     render(<AmplitudeContextProvider><div /></AmplitudeContextProvider>);
 
-    expect(amplitude.setUserId).not.toHaveBeenCalled();
+    expect(amplitude.setUserId).toHaveBeenCalledWith(undefined);
     expect(amplitude.identify).not.toHaveBeenCalled();
   });
 });

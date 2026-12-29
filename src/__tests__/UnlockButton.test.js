@@ -1,3 +1,5 @@
+jest.mock("../_utils/acquisition", () => ({ acquisitionContext: () => ({ properties: {}, sessionId: 123 }) }));
+
 // src/__tests__/UnlockButton.test.js
 import React from 'react'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
@@ -43,7 +45,7 @@ test('fires Checkout Started and redirects when a session is created', async () 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.CHECKOUT_STARTED, {
       imageId: 'img1', traffic_type: 'test', price: UNLOCK_PRICE, currency: CURRENCY,
-    }),
+    }, { session_id: 123 }),
   )
   expect(window.location.href).toBe('https://stripe.test/session')
 })
@@ -57,7 +59,7 @@ test('fires Purchase Failed (checkout_creation) when no session URL comes back',
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, {
       imageId: 'img1', traffic_type: 'test', stage: 'checkout_creation',
-    }),
+    }, { session_id: 123 }),
   )
 })
 
@@ -70,7 +72,7 @@ test('fires Purchase Failed (checkout_creation) when checkout creation throws', 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, {
       imageId: 'img1', traffic_type: 'test', stage: 'checkout_creation',
-    }),
+    }, { session_id: 123 }),
   )
 })
 
@@ -140,7 +142,7 @@ test.each([true, false])('tracks the HD download outcome after the file request 
     expect(global.fetch).toHaveBeenCalledWith('/api/images/download/img3', { cache: 'no-store' })
     expect(amplitude.track).toHaveBeenCalledWith(ok ? 'Download Image' : 'Download Image Failed', {
       imageId: 'img3', job_id: 'job3', download_kind: 'hd', traffic_type: 'test',
-    })
+    }, { session_id: 123 })
     expect(click).toHaveBeenCalledTimes(ok ? 1 : 0)
   } finally {
     global.fetch = originalFetch

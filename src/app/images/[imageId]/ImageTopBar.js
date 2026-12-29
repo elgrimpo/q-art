@@ -1,4 +1,5 @@
 "use client";
+import { trackCreatorEvent } from "@/_utils/creatorAnalytics";
 
 import React, { useState } from "react";
 import { Box, Button, Divider, IconButton, ListItemIcon, Menu, MenuItem, Typography } from "@mui/material";
@@ -12,7 +13,6 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useRouter } from "next/navigation";
-import * as amplitude from "@amplitude/analytics-browser";
 
 import LikeButton from "@/_components/actions/LikeButton";
 import ShareButton from "@/_components/actions/ShareButton";
@@ -85,7 +85,7 @@ export default function ImageTopBar({ image, user, customDeleteAction, customLik
   const handleAdminDelete = async () => {
     handleMenuClose();
     try {
-      amplitude.track("Delete Image");
+      trackCreatorEvent("Delete Image");
       await deleteImage(image._id);
       openAlert("success", "Image deleted successfully");
       if (customDeleteAction) customDeleteAction();

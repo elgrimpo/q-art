@@ -126,3 +126,34 @@ async def test_download_requires_an_unlocked_image_for_the_requester(monkeypatch
     assert result.media_type == "image/png"
     assert result.headers["Cache-Control"] == "private, no-store"
     download.assert_awaited_once_with(str(image_id))
+
+
+def test_acquisition_properties_and_session_survive_server_delivery():
+    metadata = {
+        "device_id": str(uuid4()),
+        "session_id": 1_800_000_000_000,
+        "acquisition": {
+            "first_touch_channel": "campaign",
+            "first_touch_landing_path": "/",
+            "first_touch_utm_source": "newsletter",
+            "first_touch_click_id_present": True,
+            "first_touch_gclid": "private-click-id",
+            "session_channel": "unknown",
+            "session_status": "complete",
+            "session_landing_path": "/generate?prompt=private",
+            "session_external_domain": "qr-ai.co",
+            "session_utm_term": "private@example.com",
+        },
+    }
+    identity = creator_analytics.identity(metadata, {"is_guest": True})
+    row = {"_id": "job", "image_id": ObjectId(), "funnel_identity": identity,
+           "provider": "runware", "style_key": "cinematic"}
+    event = creator_analytics.event(row, "QR Generation Started", "start", datetime.now(timezone.utc))
+    assert event["session_id"] == 1_800_000_000_000
+    assert creator_analytics.acquisition_properties(event["event_properties"]) == {
+        "first_touch_channel": "campaign", "first_touch_status": "complete",
+        "first_touch_landing_path": "/", "first_touch_utm_source": "newsletter",
+        "first_touch_click_id_present": True,
+        "session_channel": "unknown", "session_status": "incomplete", "session_landing_path": "other",
+    }
+    assert "private" not in str(event)

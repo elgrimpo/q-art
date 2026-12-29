@@ -1,4 +1,5 @@
 "use client";
+import { trackCreatorEvent } from "@/_utils/creatorAnalytics";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   Box, Chip, Typography,
@@ -13,7 +14,6 @@ import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
-import * as amplitude from "@amplitude/analytics-browser";
 
 import { palette } from "@/_styles/palette";
 import LikeButton from "@/_components/actions/LikeButton.js";
@@ -211,7 +211,7 @@ export default function ImageCard({
   const handleAdminDelete = async () => {
     handleMenuClose();
     try {
-      amplitude.track("Delete Image");
+      trackCreatorEvent("Delete Image");
       await deleteImage(image._id);
       openAlert("success", "Image deleted");
       if (customDeleteAction) customDeleteAction(image._id);

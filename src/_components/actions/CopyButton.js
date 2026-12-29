@@ -1,9 +1,9 @@
 "use client";
+import { trackCreatorEvent } from "@/_utils/creatorAnalytics";
 
 //Libraries imports
 import React from "react";
 import { useRouter } from "next/navigation";
-import * as amplitude from "@amplitude/analytics-browser";
 
 // App imports
 import StyledIconButton from "@/_components/StyledIconButton.js";
@@ -19,7 +19,7 @@ export default function CopyButton(props) {
   const { setGenerateFormValues } = useStore();
 
   const handleCopy = (image) => {
-    amplitude.track("Copy Image");
+    trackCreatorEvent("Copy Image");
     const sourceStyle =
       styles.find((s) => s.id === image.style_id) ??
       styles.find((s) => s.title === image.style_title) ??

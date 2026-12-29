@@ -1,11 +1,11 @@
 "use client";
+import { trackCreatorEvent } from "@/_utils/creatorAnalytics";
 
 //Libraries imports
 import React, { useState, useEffect } from "react";
 import { Chip } from "@mui/material";
 import FavoriteTwoToneIcon from "@mui/icons-material/FavoriteTwoTone";
 import FavoriteIcon from "@mui/icons-material/Favorite";
-import * as amplitude from "@amplitude/analytics-browser";
 
 // App imports
 import { useStore } from "@/store";
@@ -36,7 +36,7 @@ export default function LikeButton(props) {
       try {
         // Delete image from database
         await likeImage(image._id, user._id);
-        amplitude.track("Unlike image");
+        trackCreatorEvent("Unlike image");
         // Update likes
         let updatedLikes = [...(likes || [])];
         if (isLiked) {
@@ -46,7 +46,7 @@ export default function LikeButton(props) {
           );
           setIsLiked(false);
         } else {
-          amplitude.track("Like image");
+          trackCreatorEvent("Like image");
           // Add userId to likes
           updatedLikes.push({
             userId: user._id,
