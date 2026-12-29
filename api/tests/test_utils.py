@@ -93,31 +93,31 @@ class TestPrepareImg2ImgRequest:
 
     def test_qrcode_monster_strength_default(self):
         unit = self._req()["controlnet_units"][1]
-        assert unit.strength == round(1.40 + 0 * 0.05, 2)
+        assert unit["strength"] == round(1.40 + 0 * 0.05, 2)
 
     def test_qrcode_monster_guidance_start_default(self):
         unit = self._req()["controlnet_units"][1]
-        assert unit.guidance_start == round(0.4 - 0 * 0.025, 2)
+        assert unit["guidance_start"] == round(0.4 - 0 * 0.025, 2)
 
     def test_qrcode_monster_strength_scales_with_qr_weight(self):
         unit = self._req(qr_weight=2)["controlnet_units"][1]
-        assert unit.strength == round(1.40 + 2 * 0.05, 2)
+        assert unit["strength"] == round(1.40 + 2 * 0.05, 2)
 
     def test_qrcode_monster_guidance_start_scales_with_qr_weight(self):
         unit = self._req(qr_weight=2)["controlnet_units"][1]
-        assert unit.guidance_start == round(0.4 - 2 * 0.025, 2)
+        assert unit["guidance_start"] == round(0.4 - 2 * 0.025, 2)
 
     def test_qrcode_monster_guidance_end_scales_with_qr_weight(self):
         unit = self._req(qr_weight=2)["controlnet_units"][1]
-        assert unit.guidance_end == round(0.925 + 2 * 0.0125, 2)
+        assert unit["guidance_end"] == round(0.925 + 2 * 0.0125, 2)
 
     def test_style_modifier_combines_additively_with_qr_weight(self):
         # qr_weight=1 + style_modifier=1 must produce the same request as qr_weight=2 alone.
         combined = self._req(qr_weight=1, style_modifier=1)["controlnet_units"][1]
         solo = self._req(qr_weight=2, style_modifier=0)["controlnet_units"][1]
-        assert combined.strength == solo.strength
-        assert combined.guidance_start == solo.guidance_start
-        assert combined.guidance_end == solo.guidance_end
+        assert combined["strength"] == solo["strength"]
+        assert combined["guidance_start"] == solo["guidance_start"]
+        assert combined["guidance_end"] == solo["guidance_end"]
 
     def test_top_level_strength_scales_with_combined_weight(self):
         req = self._req(qr_weight=2, style_modifier=-1)
@@ -127,10 +127,10 @@ class TestPrepareImg2ImgRequest:
         assert len(self._req()["controlnet_units"]) == 2
 
     def test_first_unit_is_brightness(self):
-        assert self._req()["controlnet_units"][0].model_name == "control_v1p_sd15_brightness"
+        assert self._req()["controlnet_units"][0]["model_name"] == "control_v1p_sd15_brightness"
 
     def test_second_unit_is_qrcode_monster(self):
-        assert self._req()["controlnet_units"][1].model_name == "control_v1p_sd15_qrcode_monster_v2"
+        assert self._req()["controlnet_units"][1]["model_name"] == "control_v1p_sd15_qrcode_monster_v2"
 
     def test_prompt_is_concatenated(self):
         # Use a long prompt (>= 7 words) so suffix is NOT appended
@@ -142,25 +142,27 @@ class TestPrepareImg2ImgRequest:
 
     def test_brightness_unit_strength_default(self):
         # qr_weight=0, style_modifier=0 (defaults) → strength 0.4
-        assert self._req()["controlnet_units"][0].strength == round(0.4 + 0 * 0.025, 2)
+        assert self._req()["controlnet_units"][0]["strength"] == round(0.4 + 0 * 0.025, 2)
 
     def test_brightness_unit_strength_formula(self):
-        assert self._req(qr_weight=-2)["controlnet_units"][0].strength == round(0.4 + -2 * 0.025, 2)
-        assert self._req(qr_weight=-1)["controlnet_units"][0].strength == round(0.4 + -1 * 0.025, 2)
-        assert self._req(qr_weight=1)["controlnet_units"][0].strength == round(0.4 + 1 * 0.025, 2)
-        assert self._req(qr_weight=2)["controlnet_units"][0].strength == round(0.4 + 2 * 0.025, 2)
+        assert self._req(qr_weight=-2)["controlnet_units"][0]["strength"] == round(0.4 + -2 * 0.025, 2)
+        assert self._req(qr_weight=-1)["controlnet_units"][0]["strength"] == round(0.4 + -1 * 0.025, 2)
+        assert self._req(qr_weight=1)["controlnet_units"][0]["strength"] == round(0.4 + 1 * 0.025, 2)
+        assert self._req(qr_weight=2)["controlnet_units"][0]["strength"] == round(0.4 + 2 * 0.025, 2)
 
     def test_brightness_unit_strength_includes_style_modifier(self):
-        assert self._req(qr_weight=1, style_modifier=1)["controlnet_units"][0].strength == round(0.4 + 2 * 0.025, 2)
+        assert self._req(qr_weight=1, style_modifier=1)["controlnet_units"][0]["strength"] == round(0.4 + 2 * 0.025, 2)
 
     def test_loras_default_to_empty_list(self):
         assert self._req()["loras"] == []
 
     def test_loras_passed_through(self):
-        from novita_client import Img2V3ImgLoRA
-        loras = [Img2V3ImgLoRA(model_name="LAS_17554", strength=0.7)]
+        from api.schemas.schemas import StyleLora
+        loras = [StyleLora(model_name="Paper_quilling_88102", strength="0.7")]
         req = prepare_img2img_request(**self.BASE, qr_weight=0, loras=loras)
-        assert req["loras"] == loras
+        # Normalized to plain dicts with float strength (styles sometimes
+        # store strength as a string).
+        assert req["loras"] == [{"model_name": "Paper_quilling_88102", "strength": 0.7}]
 
 
 # ---------------------------------------------------------------------------- #

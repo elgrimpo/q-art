@@ -1,16 +1,16 @@
 """
-E2E: Full generation flow — real Novita call, real S3 upload, real MongoDB write.
+E2E: Full generation flow — real Runware call, real S3 upload, real MongoDB write.
 
 Run: pytest api/tests/e2e/test_e2e_generate.py -v -c pytest-e2e.ini -s
 
-WARNING: This test costs one Novita credit and writes to the production QART database.
+WARNING: This test costs one Runware render and writes to the production QART database.
 It cleans up after itself, but interrupting it mid-run will leave orphaned records.
 """
-import os
 import time
 import asyncio
 import httpx
 import pytest
+from api.controllers import runware_jobs
 from api.main import app
 from api.tests.e2e.conftest import mint_guest_jwt
 
@@ -48,33 +48,26 @@ async def _await_generation(client, job_id, headers, timeout_seconds=180.0):
 
 
 @pytest.mark.e2e
-@pytest.mark.novita
+@pytest.mark.runware
 async def test_generate_produces_scannable_image(mongo_db):
     """
-    Full generation flow: real Novita call produces image, stored in S3 and MongoDB.
+    Full generation flow: real Runware call produces image, stored in S3 and MongoDB.
 
     Steps:
-      1. Insert a temporary style doc (this test's own style, cleaned up after)
+      1. Find the active Papercut style
       2. Start generation as a guest user, poll until it completes
       3. Assert response contains image_url and watermarked_image_url
       4. Verify image document written to QART.images
-      5. Cleanup: delete the image via API and the temp style doc
+      5. Delete the image and generation job
     """
     guest_id = f"guest_e2e_{int(time.time() * 1000)}"
     headers = {"Authorization": f"Bearer {mint_guest_jwt(guest_id)}"}
     image_id = None
 
-    style_result = await mongo_db["styles"].insert_one({
-        "style_key": "e2e-test-style",
-        "version": 1,
-        "is_active": True,
-        "title": "E2E Test Style",
-        "prompt": "",
-        "loras": [],
-        "style_modifier": 0,
-        "sd_model": "cyberrealistic_v40_151857.safetensors",
-    })
-    style_id = str(style_result.inserted_id)
+    style = await mongo_db["styles"].find_one({"style_key": "Papercut", "is_active": True})
+    assert style is not None, "The Runware smoke test requires the active Papercut style"
+    style_id = str(style["_id"])
+    job_id = None
 
     try:
         async with _client() as client:
@@ -89,6 +82,7 @@ async def test_generate_produces_scannable_image(mongo_db):
             )
             job_id = start_resp.json()["job_id"]
 
+            assert await runware_jobs.run_one(job_id)
             data = await _await_generation(client, job_id, headers)
 
         assert "image_url" not in data, "Locked response exposes its original"
@@ -116,4 +110,5 @@ async def test_generate_produces_scannable_image(mongo_db):
                 )
             assert del_resp.status_code in (200, 404), \
                 f"Cleanup delete returned {del_resp.status_code}"
-        await mongo_db["styles"].delete_one({"_id": style_result.inserted_id})
+        if job_id:
+            await mongo_db["generation_jobs"].delete_one({"_id": job_id})

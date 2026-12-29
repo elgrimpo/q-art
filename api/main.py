@@ -11,13 +11,11 @@ from starlette.requests import Request
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-import asyncio
 import logging
 import os
 import uuid
 import secrets
 from urllib.parse import urlsplit
-from novita_client import Img2V3ImgLoRA
 from api.controllers.runware_render import plan_runware
 from api.controllers import runware_jobs
 
@@ -28,7 +26,6 @@ logging.basicConfig(
 
 # App imports
 from api.controllers.images_controller import get_images, get_image, public_image, toggle_like, delete_image, toggle_featured, toggle_hero
-from api.controllers.generate_controller import seed_job, start_generation, get_job, sweep_old_jobs
 from api.controllers.styles_controller import get_style
 from api.controllers.users_controller import get_user_info, authenticate_user
 from api.controllers.login_code_controller import request_login_code, verify_login_code
@@ -120,7 +117,7 @@ async def verify_code_endpoint(body: LoginCodeVerify, _: None = Depends(require_
 
 # ------------------------------ GENERATE ROUTES ----------------------------- #
 
-# START GENERATION (returns immediately; runs predict() in the background)
+# START GENERATION (enqueues a durable Runware job)
 @app.post("/api/generate/start")
 @limiter.limit("20/hour")
 async def generate_start_endpoint(
@@ -153,44 +150,22 @@ async def generate_start_endpoint(
             raise ValueError
     except ValueError:
         raise HTTPException(422, "Invalid website")
-    sweep_old_jobs()
     key = request.headers.get("Idempotency-Key")
     if key is not None and not 1 <= len(key) <= 128:
         raise HTTPException(422, "Invalid idempotency key")
     owner = current_user["user_id"]
     job_id = str(uuid.uuid5(uuid.NAMESPACE_URL, repr((owner, key))) if key else uuid.uuid4())
-    if get_job(job_id):
-        return {"job_id": job_id}
-    if runware_jobs.enabled():
-        replay = await runware_jobs.find_replay(owner, key)
-        if replay:
-            return {"job_id": replay["_id"]}
-    provider, rollout_revision, early_preview = await runware_jobs.select_preview_provider(current_user)
+    replay = await runware_jobs.find_replay(owner, key)
+    if replay:
+        return {"job_id": replay["_id"]}
     style = await get_style(style_id)
-    # Another request can win while Mongo is resolving the style.
-    if get_job(job_id):
-        return {"job_id": job_id}
-    if provider == "runware":
-        if seed == -1:
-            seed = secrets.randbits(32)
-        plan = {
-            "provider": provider, "style_version": style.version,
-            **plan_runware(style, is_admin=current_user.get("is_admin") is True),
-        }
-        plan["rollout_revision"] = rollout_revision
-        plan["early_preview"] = early_preview
-        await runware_jobs.enqueue(
-            job_id, owner, key, plan, style, seed=seed, website=website,
-            prompt=prompt, negative_prompt=negative_prompt, qr_weight=qr_weight,
-        )
-        return {"job_id": job_id}
-    loras = [Img2V3ImgLoRA(model_name=item.model_name, strength=item.strength) for item in style.loras]
-    seed_job(job_id, owner)
-    asyncio.create_task(start_generation(
-        job_id, prompt, website, negative_prompt, seed, style.sd_model,
-        current_user["user_id"], style.id, style.title, style.prompt, loras,
-        qr_weight, style.style_modifier,
-    ))
+    plan = plan_runware(style)
+    if seed == -1:
+        seed = secrets.randbits(32)
+    await runware_jobs.enqueue(
+        job_id, owner, key, plan, style, seed=seed, website=website,
+        prompt=prompt, negative_prompt=negative_prompt, qr_weight=qr_weight,
+    )
     return {"job_id": job_id}
 
 
@@ -202,9 +177,7 @@ async def generate_progress_endpoint(
     job_id: str,
     current_user: dict = Depends(get_current_user),
 ):
-    job = get_job(job_id)
-    if job is None and runware_jobs.enabled():
-        job = await runware_jobs.get_job(job_id)
+    job = await runware_jobs.get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
     if job["user_id"] != current_user["user_id"]:
@@ -237,8 +210,6 @@ async def retry_generation_save_endpoint(
     job_id: str,
     current_user: dict = Depends(get_current_user),
 ):
-    if not runware_jobs.enabled():
-        raise HTTPException(404, "Generation job unavailable")
     status = await runware_jobs.retry_save(job_id, current_user["user_id"])
     return {"job_id": job_id, "status": status}
 
@@ -250,9 +221,7 @@ async def generate_preview_endpoint(
     job_id: str,
     current_user: dict = Depends(get_current_user),
 ):
-    preview = None
-    if runware_jobs.enabled():
-        preview = await runware_jobs.get_preview(job_id, current_user["user_id"])
+    preview = await runware_jobs.get_preview(job_id, current_user["user_id"])
     if not preview or not preview.get("staged_preview"):
         raise HTTPException(404, "Preview unavailable", headers={"Cache-Control": "private, no-store"})
     return Response(

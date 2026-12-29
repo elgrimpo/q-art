@@ -3,11 +3,9 @@ import asyncio
 from bson.binary import Binary
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
-from hashlib import sha256
 from io import BytesIO
 import json
 import logging
-import os
 from time import perf_counter, time
 from uuid import uuid4
 
@@ -27,62 +25,18 @@ from api.controllers.runware_render import MAX_PNG_BYTES, RunwareError, RunwareR
 from api.controllers.users_controller import increment_user_count
 from api.utils.structural_score import structural_score
 from api.utils.utils import (
-    create_watermark, normalize_qr_url, prepare_doc, prepare_runware_request, prepare_qr_guide,
+    create_watermark, normalize_qr_url, prepare_doc, prepare_img2img_request, prepare_qr_guide,
 )
 
 logger = logging.getLogger(__name__)
 jobs = db.get_collection("generation_jobs")
 images = db.get_collection("images")
-preview_rollouts = db.get_collection("preview_rollouts")
 JOB_TIMEOUT = 270
 LEASE_SECONDS = 330
 MAX_ATTEMPTS = 3
 ACTIVE = ["queued", "processing"]
 PUBLIC_FIELDS = {"user_id": 1, "provider": 1, "status": 1, "stage": 1, "percent": 1, "eta": 1,
                  "result": 1, "error": 1, "recovery_action": 1, "preview_ready": 1, "preview_score": 1}
-
-
-def enabled():
-    return bool(os.getenv("QART_RUNWARE_RECIPES") or os.getenv("QART_PROVIDER") in ("runware", "runware-internal"))
-
-
-async def select_preview_provider(user):
-    default = os.getenv("QART_PROVIDER", "novita")
-    if default == "novita":
-        return default, None, False
-    if default not in ("runware", "runware-internal"):
-        raise HTTPException(503, "Preview provider configuration is unavailable")
-    internal = default == "runware-internal"
-    if internal and user.get("is_admin") is not True:
-        return "novita", None, False
-    rollout = await preview_rollouts.find_one({"_id": "runware"})
-    if internal:
-        if rollout and rollout.get("mode") == "paused":
-            return "novita", None, False
-        return "runware", "internal-trial-v1", True
-    if rollout is None or rollout.get("mode") == "paused":
-        raise HTTPException(503, "Preview generation is temporarily paused")
-    revision = rollout.get("revision")
-    mode = rollout.get("mode")
-    fallback = rollout.get("fallback")
-    percentage = rollout.get("basis_points")
-    if (
-        not isinstance(revision, str) or not revision.strip()
-        or mode not in ("internal", "cohort")
-        or fallback not in (None, "novita")
-        or (mode == "cohort" and (type(percentage) is not int or not 0 <= percentage <= 10_000))
-    ):
-        raise HTTPException(503, "Preview rollout configuration is unavailable")
-    if mode == "internal":
-        included = user.get("is_admin") is True
-    else:
-        digest = sha256(user["user_id"].encode()).digest()
-        included = int.from_bytes(digest[:8], "big") % 10_000 < percentage
-    if included:
-        return "runware", revision, rollout.get("early_preview") is True
-    if fallback:
-        return fallback, revision, False
-    raise HTTPException(503, "Preview generation is temporarily unavailable")
 
 
 def now():
@@ -137,13 +91,12 @@ async def find_replay(owner, request_key):
 
 
 async def transfer_guest_jobs(guest_id, user_id):
-    if enabled():
-        await jobs.update_many({"user_id": guest_id}, {"$set": {"user_id": user_id}})
+    await jobs.update_many({"user_id": guest_id}, {"$set": {"user_id": user_id}})
 
 
 async def enqueue(job_id, owner, key, plan, style, *, seed, website, prompt, negative_prompt, qr_weight):
     guide, modules = prepare_qr_guide(website)
-    request = prepare_runware_request(
+    request = prepare_img2img_request(
         prompt, negative_prompt, style.sd_model, seed, guide, qr_weight, style.prompt,
         loras=style.loras, style_modifier=style.style_modifier,
     )
@@ -164,10 +117,9 @@ async def enqueue(job_id, owner, key, plan, style, *, seed, website, prompt, neg
     try:
         await jobs.insert_one({
             "_id": job_id, "user_id": owner, "request_owner": owner, "request_key": key or job_id,
-            "provider": plan["provider"], "release": plan["release"], "provider_id": task_id,
-            "rollout_revision": plan.get("rollout_revision"),
-            "early_preview": plan.get("early_preview") is True,
-            "style_key": style.style_key, "style_version": plan["style_version"], "image_id": ObjectId(),
+            "provider": "runware", "release": plan["release"], "provider_id": task_id,
+            "early_preview": True,
+            "style_key": style.style_key, "style_version": style.version, "image_id": ObjectId(),
             "status": "queued", "stage": "prep", "percent": 0, "eta": None,
             "created_at": created, "updated_at": created, "attempts": 0,
             "task": build_task(request, task_id), "image_doc": doc, "qr_modules": modules,
@@ -413,9 +365,6 @@ async def reconcile():
 
 @asynccontextmanager
 async def lifespan(app):
-    if not enabled():
-        yield
-        return
     await jobs.create_index("expires_at", expireAfterSeconds=0)
     await jobs.create_index([("request_owner", 1), ("request_key", 1)], unique=True)
     await jobs.create_index([("user_id", 1), ("request_key", 1)])

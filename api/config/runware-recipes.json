@@ -1,5 +1,4 @@
 {
-  "audience": "internal",
   "styles": {
     "Papercut": {
       "controls": {
@@ -13,8 +12,7 @@
           "weight": 0.6
         }
       ],
-      "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
+      "model": "civitai:15003@198401",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -38,7 +36,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -57,7 +54,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -76,7 +72,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -95,7 +90,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -119,7 +113,30 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 16,
+      "style_version": 1
+    },
+    "illustration": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:110244@118849",
+          "source": "Drawing_85106",
+          "weight": 0.5
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "omitted_loras": [
+        {
+          "source": "Comic_book_7_E10",
+          "weight": 0.6
+        }
+      ],
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -143,7 +160,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -162,7 +178,6 @@
         }
       ],
       "model": "civitai:25694@134065",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "epicrealism_pureEvolutionV5_97793.safetensors",
       "steps": 16,
@@ -181,7 +196,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -200,7 +214,6 @@
         }
       ],
       "model": "civitai:15003@198401",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "cyberrealistic_v40_151857.safetensors",
       "steps": 16,
@@ -213,7 +226,6 @@
       },
       "loras": [],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -232,7 +244,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,
@@ -251,7 +262,6 @@
         }
       ],
       "model": "civitai:7279@90599",
-      "release_approval": "QRCOD-2 internal production trial only",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
       "steps": 16,

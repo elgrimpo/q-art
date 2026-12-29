@@ -1,18 +1,17 @@
-import asyncio
-import base64
 import io
 import logging
 import os
 
 import aioboto3
 import certifi
+import fal_client
+import httpx
 import motor.motor_asyncio as motor
 import stripe
 from bson import ObjectId
 from bson.errors import InvalidId
 from dotenv import load_dotenv
 from fastapi import HTTPException
-from novita_client import NovitaClient, V3TaskResponseStatus
 from PIL import Image
 
 from api.controllers.images_controller import require_saved_variants, update_image
@@ -29,19 +28,21 @@ _motor_client = motor.AsyncIOMotorClient(mongo_url, **_tls)
 _db = _motor_client.get_database("QART")
 images = _db.get_collection("images")
 
-novita_client = NovitaClient(os.environ["NOVITA_KEY"])
+fal = fal_client.AsyncClient(key=os.environ.get("FAL_KEY"))
 s3_session = aioboto3.Session()
 S3_BUCKET = "qrartimages"
 
 # Images are generated at 768px (see api/utils/utils.py). On unlock we upscale
-# to ~2048px. Novita's upscale API takes a scale_factor in the range (1, 4];
-# 2048/768 ≈ 2.667 is valid. RealESRNet_x4plus is Novita's general realistic
-# upscaler (the SDK has no upscale wrapper, so we call the HTTP endpoint directly).
+# to ~2048px via fal.ai's ESRGAN endpoint (Novita retired its upscale API on
+# Jul 22, 2026). `scale` accepts any float in [1, 8]; 2048/768 ≈ 2.667.
+# RealESRGAN_x4plus is the general-purpose (non-anime) model.
+UPSCALE_ENDPOINT = "fal-ai/esrgan"
 GENERATION_SIZE = 768
 UPSCALE_SIZE = 2048
-UPSCALE_MODEL = "RealESRNet_x4plus"
+UPSCALE_MODEL = "RealESRGAN_x4plus"
 UPSCALE_SCALE_FACTOR = round(UPSCALE_SIZE / GENERATION_SIZE, 4)
 UPSCALE_TIMEOUT_SECONDS = 120
+UPSCALE_DOWNLOAD_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 
 
 def _verify_stripe_session(stripe_session_id: str, image_id: str):
@@ -58,39 +59,32 @@ def _verify_stripe_session(stripe_session_id: str, image_id: str):
         raise HTTPException(status_code=400, detail="Session image mismatch")
 
 
-def _upscale_sync(image_b64: str) -> bytes:
-    """Blocking Novita upscale: submit task, poll to completion, download result.
-
-    The 0.7.1 SDK has no upscale helper, so we hit the /v3/async/upscale HTTP
-    endpoint directly and reuse the SDK's task-polling + image-download machinery.
-    """
-    submit = novita_client._post(
-        "/v3/async/upscale",
-        {
-            "request": {
-                "model_name": UPSCALE_MODEL,
-                "image_base64": image_b64,
-                "scale_factor": UPSCALE_SCALE_FACTOR,
-            },
-            "extra": {"response_image_type": "png"},
+async def _upscale(image_bytes: bytes) -> bytes:
+    """Upscale a PNG via fal.ai ESRGAN and return the result's bytes."""
+    # fal can't read inline data: URLs — upload to fal storage first.
+    image_url = await fal.upload(image_bytes, "image/png")
+    result = await fal.subscribe(
+        UPSCALE_ENDPOINT,
+        arguments={
+            "image_url": image_url,
+            "scale": UPSCALE_SCALE_FACTOR,
+            "model": UPSCALE_MODEL,
+            "output_format": "png",
         },
+        client_timeout=UPSCALE_TIMEOUT_SECONDS,
     )
-    task_id = submit.get("task_id")
-    if not task_id:
-        raise RuntimeError(f"Novita upscale returned no task_id: {submit}")
+    image_url = (result or {}).get("image", {}).get("url")
+    if not image_url:
+        raise RuntimeError(f"fal upscale returned no image: {result}")
 
-    result = novita_client.wait_for_task_v3(task_id, wait_for=UPSCALE_TIMEOUT_SECONDS)
-    if result.task.status != V3TaskResponseStatus.TASK_STATUS_SUCCEED:
-        raise RuntimeError(f"Novita upscale task {task_id} failed: {result.task.status}")
-
-    result.download_images()
-    if not result.images_encoded:
-        raise RuntimeError(f"Novita upscale task {task_id} returned no images")
-    return base64.b64decode(result.images_encoded[0])
+    async with httpx.AsyncClient(timeout=UPSCALE_DOWNLOAD_TIMEOUT) as http_client:
+        response = await http_client.get(image_url)
+        response.raise_for_status()
+        return response.content
 
 
 async def _run_upscale(image_id: str) -> tuple[bytes, int, int]:
-    """Download original from S3, upscale via Novita, return (bytes, width, height)."""
+    """Download original from S3, upscale via fal, return (bytes, width, height)."""
     async with s3_session.client(
         "s3",
         aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
@@ -99,8 +93,7 @@ async def _run_upscale(image_id: str) -> tuple[bytes, int, int]:
         response = await s3_client.get_object(Bucket=S3_BUCKET, Key=f"{image_id}.png")
         image_bytes = await response["Body"].read()
 
-    b64 = base64.b64encode(image_bytes).decode()
-    upscaled_bytes = await asyncio.to_thread(_upscale_sync, b64)
+    upscaled_bytes = await _upscale(image_bytes)
 
     with Image.open(io.BytesIO(upscaled_bytes)) as img:
         width, height = img.size

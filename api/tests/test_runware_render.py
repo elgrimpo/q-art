@@ -13,13 +13,13 @@ import pytest
 
 from api.controllers.runware_render import (
     CONTROL_NAMES,
-    plan_runware,
     RunwareError,
     RunwareRender,
     apply_runware_recipe,
     build_task,
+    plan_runware,
 )
-from api.utils.utils import prepare_runware_request
+from api.utils.utils import prepare_img2img_request
 
 
 @pytest.fixture
@@ -32,7 +32,6 @@ def recipe():
         "loras": [{"source": "test-lora", "model": "civitai:113304@122386", "weight": 0.6}],
         "steps": 16,
         "scheduler": "DPM++ 2M SDE Karras",
-        "release_approval": "mock approval for contract testing",
     }
 
 
@@ -41,7 +40,7 @@ def image_request(recipe):
     buffer = BytesIO()
     Image.new("1", (29, 29)).save(buffer, format="PNG")
     guide = base64.b64encode(buffer.getvalue()).decode("ascii")
-    request = prepare_runware_request(
+    request = prepare_img2img_request(
         "a layered paper mountain", "", "test-model", 42715, guide, 1, "paper",
     )
     apply_runware_recipe(request, recipe)
@@ -53,26 +52,21 @@ def test_requires_pinned_recipe_with_exact_style_inputs(monkeypatch, tmp_path, r
         style_key="Papercut", version=1, is_active=True, sd_model="test-model",
         loras=[SimpleNamespace(model_name="test-lora", strength="0.6")],
     )
-    monkeypatch.setenv("QART_PROVIDER", "runware")
+    monkeypatch.delenv("RUNWARE_KEY", raising=False)
     monkeypatch.delenv("RUNWARE_API_KEY", raising=False)
     with pytest.raises(HTTPException) as missing_key:
         plan_runware(style)
     assert missing_key.value.status_code == 503
-    monkeypatch.setenv("RUNWARE_API_KEY", "test-key")
+    monkeypatch.setenv("RUNWARE_KEY", "test-key")
     path = tmp_path / "recipes.json"
     path.write_text(json.dumps({"styles": {"Papercut": recipe}}))
     monkeypatch.setenv("QART_RUNWARE_RECIPES", str(path))
     plan = plan_runware(style)
     assert plan["runware_recipe"] == recipe
     assert len(plan["release"]) == 64
-    path.write_text(json.dumps({"audience": "internal", "styles": {"Papercut": recipe}}))
-    with pytest.raises(HTTPException) as unauthorized:
-        plan_runware(style)
-    assert unauthorized.value.status_code == 403
-    assert plan_runware(style, is_admin=True)["runware_recipe"] == recipe
     style.loras[0].strength = 0.2
     with pytest.raises(HTTPException) as mismatch:
-        plan_runware(style, is_admin=True)
+        plan_runware(style)
     assert mismatch.value.status_code == 422
 
 
@@ -204,7 +198,6 @@ async def local_runware_db(monkeypatch, tmp_path):
         database = client.get_database("runware_recovery_tests")
         monkeypatch.setattr(runware_jobs, "jobs", database.generation_jobs)
         monkeypatch.setattr(runware_jobs, "images", database.images)
-        monkeypatch.setattr(runware_jobs, "preview_rollouts", database.preview_rollouts)
         yield database
     finally:
         client.close()
@@ -242,12 +235,9 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
     caplog.set_level("INFO", logger=runware_jobs.__name__)
     path = tmp_path / "recipes.json"
     path.write_text(json.dumps({"styles": {"Papercut": recipe}}))
-    monkeypatch.setenv("QART_PROVIDER", "runware")
-    monkeypatch.setenv("RUNWARE_API_KEY", "test-key")
+    monkeypatch.setenv("RUNWARE_KEY", "test-key")
     monkeypatch.setenv("QART_RUNWARE_RECIPES", str(path))
-    await local_runware_db.preview_rollouts.insert_one({
-        "_id": "runware", "mode": "cohort", "basis_points": 10_000, "revision": "local-smoke", "early_preview": True,
-    })
+    monkeypatch.setenv("QART_PROVIDER", "fal")  # A stale setting cannot select another provider.
     posts = []
     submitted = asyncio.Event()
     complete = asyncio.Event()
@@ -295,15 +285,6 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
         job_id = first.json()["job_id"]
         progress_url = "/api/generate/progress/" + job_id
         await asyncio.wait_for(submitted.wait(), 5)
-        await local_runware_db.preview_rollouts.update_one(
-            {"_id": "runware"}, {"$set": {"mode": "paused", "revision": "rollback"}},
-        )
-        denied = await app.post(
-            "/api/generate/start", params=params, headers={"Idempotency-Key": "new-while-paused"},
-        )
-        assert denied.status_code == 503
-        paused_replay = await app.post("/api/generate/start", params=params, headers=headers)
-        assert paused_replay.json() == first.json()
         complete.set()
         await asyncio.wait_for(saving.wait(), 5)
         preview_url = "/api/generate/preview/" + job_id
@@ -331,7 +312,6 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
         assert (await app.get(preview_url)).status_code == 404
         assert progress["result"]["watermarked_image_url"] == "https://example.com/preview.png"
         assert "image_url" not in progress["result"]
-        monkeypatch.setenv("QART_PROVIDER", "novita")
         replay = await app.post("/api/generate/start", params=params, headers=headers)
         assert replay.json() == first.json()
         owner["user_id"] = "guest_other"
@@ -354,7 +334,6 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
     assert len(posts) == 1
     job = await local_runware_db.generation_jobs.find_one({"_id": job_id})
     assert job["provider_id"] == posts[0]["taskUUID"]
-    assert job["rollout_revision"] == "local-smoke"
     assert job["expires_at"]
     assert job["provider_cost"] == 0.0015
     assert job["preview_score"] == progress["result"]["scannability_score"]
@@ -458,32 +437,16 @@ async def test_runware_reclaims_interrupted_jobs_without_another_render(
     assert {name for name, _ in uploads} == {str(row["image_id"]) + ".png"}
 
 
-@pytest.mark.asyncio
-async def test_rollout_requires_explicit_enablement_and_only_uses_configured_fallback(
-    monkeypatch, local_runware_db,
-):
-    from api.controllers import runware_jobs
-
-    monkeypatch.setenv("QART_PROVIDER", "runware")
-    staff = {"user_id": "staff", "is_admin": True}
-    visitor = {"user_id": "guest_visitor", "is_admin": False}
-    with pytest.raises(HTTPException) as unconfigured:
-        await runware_jobs.select_preview_provider(staff)
-    assert unconfigured.value.status_code == 503
-    collection = local_runware_db.preview_rollouts
-    await collection.insert_one({"_id": "runware", "mode": "internal", "revision": "test"})
-    assert await runware_jobs.select_preview_provider(staff) == ("runware", "test", False)
-    with pytest.raises(HTTPException):
-        await runware_jobs.select_preview_provider(visitor)
-    await collection.update_one(
-        {"_id": "runware"}, {"$set": {"mode": "cohort", "basis_points": 0, "fallback": "novita"}},
+def test_bundled_papercut_uses_runware_with_only_the_key(monkeypatch):
+    monkeypatch.delenv("QART_RUNWARE_RECIPES", raising=False)
+    monkeypatch.setenv("RUNWARE_KEY", "test-key")
+    style = SimpleNamespace(
+        style_key="Papercut", version=1, is_active=True, sd_model="colorful_v31_62333.safetensors",
+        loras=[SimpleNamespace(model_name="Paper_quilling_88102", strength="0.6")],
     )
-    assert await runware_jobs.select_preview_provider(visitor) == ("novita", "test", False)
-    await collection.update_one({"_id": "runware"}, {"$set": {"basis_points": 10_000}})
-    assert await runware_jobs.select_preview_provider(visitor) == ("runware", "test", False)
-    await collection.update_one({"_id": "runware"}, {"$set": {"basis_points": -1}})
-    with pytest.raises(HTTPException):
-        await runware_jobs.select_preview_provider(visitor)
+    plan = plan_runware(style)
+    assert plan["runware_recipe"]["model"] == "civitai:15003@198401"
+    assert plan["runware_recipe"]["steps"] == 16
 
 
 @pytest.mark.asyncio
@@ -495,7 +458,6 @@ async def test_retry_save_resumes_only_missing_upload(
     from api.controllers import runware_jobs
     from api.utils.auth import get_current_user
 
-    monkeypatch.setenv("QART_PROVIDER", "runware")
     monkeypatch.setattr(runware_jobs, "MAX_ATTEMPTS", 1)
     submitted = []
     uploads = []
@@ -555,14 +517,3 @@ async def test_retry_save_resumes_only_missing_upload(
     assert uploads.count(runware_jobs.s3_bucket_name) == 1
     assert uploads.count(runware_jobs.s3_bucket_watermarked_name) == 2
     assert await local_runware_db.images.count_documents({}) == 1
-
-
-@pytest.mark.asyncio
-async def test_production_trial_is_admin_only_and_has_live_pause(monkeypatch, local_runware_db):
-    from api.controllers import runware_jobs
-    monkeypatch.setenv("QART_PROVIDER", "runware-internal")
-    assert await runware_jobs.select_preview_provider({"user_id": "guest"}) == ("novita", None, False)
-    admin = {"user_id": "staff", "is_admin": True}
-    assert await runware_jobs.select_preview_provider(admin) == ("runware", "internal-trial-v1", True)
-    await local_runware_db.preview_rollouts.insert_one({"_id": "runware", "mode": "paused"})
-    assert await runware_jobs.select_preview_provider(admin) == ("novita", None, False)

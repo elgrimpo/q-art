@@ -1,7 +1,7 @@
 """
 HTTP layer tests — validates route registration, param parsing, and status codes
 using httpx.AsyncClient against the live FastAPI app. Controller functions are
-mocked so no real DB, S3, or Novita calls are made.
+mocked so no real DB, S3, or Runware calls are made.
 """
 import pytest
 import httpx
@@ -187,9 +187,10 @@ async def test_generate_start_requires_auth():
 
 
 @pytest.mark.parametrize("encoding", ["params", "json"])
-@patch("api.main.start_generation", new_callable=AsyncMock)
+@patch("api.main.runware_jobs.enqueue", new_callable=AsyncMock)
+@patch("api.main.plan_runware")
 @patch("api.main.get_style", new_callable=AsyncMock)
-async def test_generate_start_returns_job_id(mock_get_style, mock_start_generation, encoding):
+async def test_generate_start_returns_job_id(mock_get_style, mock_plan_runware, mock_enqueue, encoding):
     from api.schemas.schemas import Style
 
     mock_get_style.return_value = Style(
@@ -218,6 +219,11 @@ async def test_generate_start_returns_job_id(mock_get_style, mock_start_generati
     body = response.json()
     assert isinstance(body.get("job_id"), str) and body["job_id"]
     mock_get_style.assert_awaited_once_with("507f1f77bcf86cd799439099")
+    mock_plan_runware.assert_called_once_with(mock_get_style.return_value)
+    mock_enqueue.assert_awaited_once_with(
+        body["job_id"], "guest_test", None, mock_plan_runware.return_value, mock_get_style.return_value,
+        seed=42, website="https://example.com", prompt="a dragon", negative_prompt="ugly", qr_weight=1,
+    )
 
 
 @patch("api.main.get_style", new_callable=AsyncMock)
@@ -247,11 +253,11 @@ async def test_generate_progress_requires_auth():
     assert response.status_code == 401
 
 
-@patch("api.main.get_job")
+@patch("api.main.runware_jobs.get_job", new_callable=AsyncMock)
 async def test_generate_progress_returns_job_status(mock_get_job):
     mock_get_job.return_value = {
         "user_id": "guest_test", "status": "processing", "percent": 42,
-        "stage": "novita", "eta": 5, "result": None, "error": None,
+        "stage": "generate", "eta": 5, "result": None, "error": None,
     }
     async with _client() as client:
         response = await client.get("/api/generate/progress/job-abc", headers=_guest_auth_headers())
@@ -259,10 +265,10 @@ async def test_generate_progress_returns_job_status(mock_get_job):
     assert response.status_code == 200
     body = response.json()
     assert body["percent"] == 42
-    assert body["stage"] == "novita"
+    assert body["stage"] == "generate"
 
 
-@patch("api.main.get_job")
+@patch("api.main.runware_jobs.get_job", new_callable=AsyncMock)
 async def test_generate_progress_404_for_unknown_job(mock_get_job):
     mock_get_job.return_value = None
     async with _client() as client:
@@ -270,7 +276,7 @@ async def test_generate_progress_404_for_unknown_job(mock_get_job):
     assert response.status_code == 404
 
 
-@patch("api.main.get_job")
+@patch("api.main.runware_jobs.get_job", new_callable=AsyncMock)
 async def test_generate_progress_403_for_other_users_job(mock_get_job):
     mock_get_job.return_value = {
         "user_id": "someone_else", "status": "processing", "percent": 10,

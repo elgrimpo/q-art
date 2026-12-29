@@ -10,7 +10,7 @@ AI-powered QR code art generator. Takes a URL + text prompt and produces a scann
 |---|---|
 | Frontend | Next.js 14 (App Router), React 18, MUI v5, Zustand, next-auth |
 | Backend | FastAPI, Motor (async MongoDB), aioboto3 (S3) |
-| AI | Novita client → SD 1.5 + ControlNet (img2img_v3) |
+| AI | Runware SD 1.5 + ControlNet for generation, fal.ai ESRGAN for paid unlocks |
 | DB | MongoDB Atlas, database: `QART`, collections: `users`, `images` |
 | Storage | AWS S3: `qrartimages` (originals), `qrartimageswatermarked` |
 | Payments | Stripe (checkout + webhooks) |
@@ -33,7 +33,8 @@ FastAPI also runnable directly: `uvicorn api.main:app --reload`
 Required keys (see `.env` for values):
 - `MONGO_URL` — MongoDB Atlas connection string
 - `SESSION_SECRET_KEY` — Starlette session middleware
-- `NOVITA_KEY` — Novita AI API key
+- `RUNWARE_KEY` — Runware API key for image generation. `RUNWARE_API_KEY` is also accepted.
+- `FAL_KEY` — fal.ai API key for paid unlock upscaling.
 - `S3_URL` — S3 base URL
 - `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`
 - `STRIPE_API_KEY` / `STRIPE_ENDPOINT_SECRET` — Stripe secret key + webhook signing secret
@@ -77,14 +78,10 @@ Email login (QRAI-82): `POST /api/user/request-code` + `POST /api/user/verify-co
 
 ## AI Generation Pipeline
 
-1. Generate QR code from URL (qrcode lib, ERROR_CORRECT_H)
-2. Build `img2img_v3` request via `prepare_img2img_request()`:
-   - Two ControlNet units, both scaled by `qr_weight + style_modifier`: `control_v1p_sd15_brightness` and `control_v1p_sd15_qrcode_monster_v2`
-   - `qr_weight` (-2..2, from the frontend slider) + `style_modifier` (-2..2, per-style, not persisted) are summed and drive strength/guidance across both ControlNet units and the top-level img2img strength (see `api/utils/CLAUDE.md`)
-3. Submit to Novita via `ProcessPoolExecutor` (avoids blocking async loop)
-4. Poll with `wait_for_task_v3`
-5. Apply watermark, upload both versions to S3
-6. Write `ImageDoc` to MongoDB
+1. Prepare the QR guide and img2img settings from the URL, style, and QR weight.
+2. Resolve the style in `api/config/runware-recipes.json` and store the Runware task in MongoDB.
+3. Submit to Runware and poll by task UUID. The worker can resume polling after a restart.
+4. Score and watermark the PNG, upload both variants to S3, and publish the image record.
 
 ## Pricing model: pay-per-result (QRAI-53)
 

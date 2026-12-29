@@ -18,6 +18,7 @@ idna==3.4
 itsdangerous==2.1.2
 jmespath==1.0.1
 motor==3.4.0
+fal-client==1.0.3
 numpy==1.24.3
 packaging==23.1
 Pillow==10.3.0
@@ -40,7 +41,7 @@ typing_extensions==4.8.0
 urllib3==1.26.16
 uvicorn==0.24.0.post1
 uvloop==0.17.0
-websockets==11.0.3
+websockets==17.4
 slowapi==0.1.9
 pytest==7.4.3
 pytest-asyncio==0.23.2

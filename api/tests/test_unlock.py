@@ -79,7 +79,7 @@ async def test_unlock_success_via_stripe_session(
 
 @patch("api.controllers.unlock_controller.images")
 async def test_unlock_already_unlocked_returns_immediately(mock_images):
-    """Idempotent: an already-unlocked image is returned without calling Stripe or Novita."""
+    """Idempotent: an already-unlocked image is returned without calling Stripe or fal.ai."""
     doc = {**_image_doc(unlocked=True), "_id": FAKE_IMAGE_ID}
     mock_images.find_one = AsyncMock(return_value=doc)
 

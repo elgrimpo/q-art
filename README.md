@@ -20,3 +20,9 @@ The application is built using:
 
 
 ![Screenshot 2023-10-26 at 5 03 37 PM](https://github.com/elgrimpo/q-art/assets/95504808/826505fc-392a-4754-8862-679f4d2dc782)
+
+## Image generation
+
+Set `RUNWARE_KEY` in the local `.env` or in the Heroku config. The backend also
+accepts `RUNWARE_API_KEY`. Generation uses the bundled Runware recipes in
+`api/config/runware-recipes.json`. Keep `FAL_KEY` configured for paid unlock upscaling.

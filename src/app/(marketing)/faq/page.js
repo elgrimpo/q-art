@@ -53,7 +53,7 @@ const faqs = [
   },
   {
     q: "How long does generation take?",
-    a: "Generation typically completes in 10–30 seconds depending on server load. The pipeline runs on a GPU-powered API (Novita AI), and your request is queued and processed asynchronously. You'll see a loading indicator while the generation runs.",
+    a: "Generation typically completes in 10–30 seconds depending on server load. The pipeline runs on a GPU-powered Runware API, and your request is queued and processed asynchronously. You'll see a loading indicator while the generation runs.",
   },
   {
     q: "Why doesn't my QR code scan?",

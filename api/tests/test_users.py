@@ -138,9 +138,10 @@ async def test_authenticate_existing_user_new_provider_adds_it(mock_users, mock_
     assert push_op["$push"]["auth_providers"]["provider"] == "github"
 
 
+@patch("api.controllers.runware_jobs.transfer_guest_jobs", new_callable=AsyncMock)
 @patch("api.controllers.users_controller.images")
 @patch("api.controllers.users_controller.users")
-async def test_authenticate_new_user_with_guest_id_transfers_images(mock_users, mock_images):
+async def test_authenticate_new_user_with_guest_id_transfers_images(mock_users, mock_images, mock_transfer_jobs):
     """On first login with a guest_id, images created as guest must be re-owned."""
     mock_users.find_one = AsyncMock(return_value=None)
     insert_result = MagicMock(inserted_id=ObjectId(FAKE_USER_ID))
@@ -149,15 +150,17 @@ async def test_authenticate_new_user_with_guest_id_transfers_images(mock_users, 
 
     await authenticate_user(_user_auth(guest_id=FAKE_GUEST_ID))
 
+    mock_transfer_jobs.assert_awaited_once_with(FAKE_GUEST_ID, FAKE_USER_ID)
     mock_images.update_many.assert_called_once()
     filter_q, update_op = mock_images.update_many.call_args.args
     assert filter_q["user_id"] == FAKE_GUEST_ID
     assert update_op["$set"]["user_id"] == str(insert_result.inserted_id)
 
 
+@patch("api.controllers.runware_jobs.transfer_guest_jobs", new_callable=AsyncMock)
 @patch("api.controllers.users_controller.images")
 @patch("api.controllers.users_controller.users")
-async def test_authenticate_existing_user_with_guest_id_transfers_images(mock_users, mock_images):
+async def test_authenticate_existing_user_with_guest_id_transfers_images(mock_users, mock_images, mock_transfer_jobs):
     """Returning user logging in after a guest session: guest images transferred to their account."""
     existing = _db_user()
     mock_users.find_one = AsyncMock(return_value=existing)
@@ -166,6 +169,7 @@ async def test_authenticate_existing_user_with_guest_id_transfers_images(mock_us
 
     await authenticate_user(_user_auth(guest_id=FAKE_GUEST_ID))
 
+    mock_transfer_jobs.assert_awaited_once_with(FAKE_GUEST_ID, FAKE_USER_ID)
     mock_images.update_many.assert_called_once()
     filter_q, update_op = mock_images.update_many.call_args.args
     assert filter_q["user_id"] == FAKE_GUEST_ID

@@ -48,7 +48,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pytest api/tests/ -v -m "not e2e"
       - name: Run DB-backed e2e tests
-        run: python -m pytest api/tests/e2e/ -v -m "e2e and not novita" --timeout=30
+        run: python -m pytest api/tests/e2e/ -v -m "e2e and not runware" --timeout=30
         env:
           MONGO_URL: mongodb://localhost:27017
           BACKEND_JWT_SECRET: ${{ secrets.BACKEND_JWT_SECRET }}

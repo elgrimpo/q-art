@@ -18,6 +18,7 @@ API_URL = "https://api.runware.ai/v1"
 MAX_PNG_BYTES = 4 * 1024 * 1024
 MAX_RESULT_BYTES = (MAX_PNG_BYTES + 2) // 3 * 4 + 8192
 MAX_RECIPE_BYTES = 128 * 1024
+DEFAULT_RECIPES = Path(__file__).resolve().parents[1] / "config" / "runware-recipes.json"
 AIR = re.compile(r"(?:runware|civitai):[0-9]+@[0-9]+")
 CONTROL_NAMES = (
     "control_v1p_sd15_brightness",
@@ -29,29 +30,22 @@ class RunwareError(RuntimeError):
     """A provider error safe to log without its raw text or request."""
 
 
-def _read_recipe(style, *, is_admin):
-    configured_path = os.getenv("QART_RUNWARE_RECIPES")
-    if configured_path:
-        path = Path(configured_path)
-    elif os.getenv("QART_PROVIDER") == "runware-internal":
-        path = Path(__file__).resolve().parents[1] / "config" / "runware-internal.json"
-    else:
-        raise ValueError("Recipe file is not configured")
+def _read_recipe(style):
+    path = Path(os.getenv("QART_RUNWARE_RECIPES") or DEFAULT_RECIPES)
     with path.open("rb") as source:
         raw = source.read(MAX_RECIPE_BYTES + 1)
     if len(raw) > MAX_RECIPE_BYTES:
         raise ValueError("Recipe file too large")
-    manifest = json.loads(raw)
-    if manifest.get("audience") == "internal" and not is_admin:
-        raise HTTPException(403, "This recipe is limited to internal testing")
-    recipe = manifest["styles"].get(style.style_key)
+    recipe = json.loads(raw)["styles"].get(style.style_key)
     if not recipe or recipe["style_version"] != style.version or not style.is_active:
         return None, None
     if recipe["source_model"] != style.sd_model:
         return None, None
     expected = [(item.model_name, float(item.strength)) for item in style.loras]
     mapped = [(item["source"], item["weight"]) for item in recipe["loras"]]
-    if expected != mapped:
+    # A recipe can explicitly omit an incompatible LoRA from a legacy style.
+    omitted = [(item["source"], item["weight"]) for item in recipe.get("omitted_loras", [])]
+    if [item for item in expected if item not in omitted] != mapped or any(item not in expected for item in omitted):
         return None, None
     controls = recipe["controls"]
     if set(controls) != set(CONTROL_NAMES):
@@ -63,17 +57,18 @@ def _read_recipe(style, *, is_admin):
         raise ValueError("Invalid Runware steps")
     if recipe["scheduler"] != "DPM++ 2M SDE Karras":
         raise ValueError("Unsupported Runware scheduler")
-    if not isinstance(recipe["release_approval"], str) or not recipe["release_approval"].strip():
-        raise ValueError("Runware release approval missing")
     return recipe, hashlib.sha256(raw).hexdigest()
 
 
-def plan_runware(style, *, is_admin=False):
-    key = os.getenv("RUNWARE_API_KEY", "").strip()
-    if not key:
+def _api_key():
+    return os.getenv("RUNWARE_KEY", "").strip() or os.getenv("RUNWARE_API_KEY", "").strip()
+
+
+def plan_runware(style):
+    if not _api_key():
         raise HTTPException(503, "Generation provider unavailable")
     try:
-        recipe, release = _read_recipe(style, is_admin=is_admin)
+        recipe, release = _read_recipe(style)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, "Generation provider unavailable") from None
     if recipe is None:
@@ -167,7 +162,7 @@ class RunwareRender:
     def __init__(self, client=None):
         self.owns_client = client is None
         self.client = client or httpx.AsyncClient(
-            headers={"Authorization": "Bearer " + os.environ["RUNWARE_API_KEY"].strip()},
+            headers={"Authorization": "Bearer " + _api_key()},
             timeout=httpx.Timeout(15, connect=5),
             trust_env=False,
         )

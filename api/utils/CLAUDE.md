@@ -8,7 +8,7 @@ Stateless helpers used by the controllers. No DB/network clients here.
 
 ## The img2img request (`prepare_img2img_request`) — handle with care
 
-This function encodes hard-won Novita quirks. The inline comments are load-bearing; read them before changing values.
+Builds an img2img request with stored model names and raw base64 guides. The Runware adapter maps it to the recipe's model AIRs and applies the QR ControlNet weight adjustment.
 
 - **`preprocessor=None` is required** on both ControlNet units (raw QR fed directly). Sending the string `"none"` breaks with "Failed to exec"; omitting the kwarg may serialize back to `"none"`. Keep explicit `None`.
 - **The init image is a flat neutral-gray 768×768 with `strength=1.0`** — this makes img2img behave like txt2img so the model paints freely while the QR is enforced purely via ControlNet. Don't "fix" the gray image.

@@ -1,5 +1,4 @@
 import qrcode
-from types import SimpleNamespace
 # Libraries Import
 import requests as requests
 import datetime
@@ -9,7 +8,6 @@ from io import BytesIO
 from datetime import datetime, timedelta
 from typing import Optional, List
 from PIL import Image
-from novita_client import *
 
 
 # App imports
@@ -154,6 +152,7 @@ def prepare_img2img_request(
     # shares the generation's aspect ratio and a single uniform background.
     qr_control_base64 = fit_qr_to_canvas(image_base64_str, width, height)
 
+    # The Runware adapter translates stored model names and raw base64 guides.
     req = dict(
         model_name=sd_model,
         input_image=gray_init_base64,
@@ -167,25 +166,27 @@ def prepare_img2img_request(
         seed=int(seed),
         image_num=1,
         strength=round(0.925 + (qr_weight + style_modifier) * 0.0125,2),
-        loras=loras or [],
+        # Style docs sometimes store strength as a string ("0.6") — normalize.
+        loras=[
+            {"model_name": l.model_name, "strength": float(l.strength)}
+            for l in (loras or [])
+        ],
         controlnet_units=[
             # Brightness ControlNet — blends the QR's light/dark structure into
-            # the art. The QR is fed directly: NO preprocessor.
+            # the art. The QR is fed directly: no preprocessor.
             # strength = 0.4 (default) + (qr_weight + style_modifier) * 0.025; range 0.15..0.55 for combined -2..2
-            Img2ImgV3ControlNetUnit(
+            dict(
                 image_base64=qr_control_base64,
                 model_name="control_v1p_sd15_brightness",
                 strength=round(0.4 + (qr_weight + style_modifier) * 0.025,2),
-                preprocessor=None, # this needs to be None, otherwise API breaks
                 guidance_start=0.15,
                 guidance_end=0.6,
             ),
             # QR Code Monster v2 — enforces the scannable QR pattern.
-            Img2ImgV3ControlNetUnit(
+            dict(
                 image_base64=qr_control_base64,
                 model_name="control_v1p_sd15_qrcode_monster_v2",
                 strength=round(1.40 + (qr_weight + style_modifier) * 0.05,2),
-                preprocessor=None, # this needs to be None, otherwise API breaks
                 guidance_start=round(0.4 - (qr_weight + style_modifier) * 0.025,2),
                 guidance_end=round(0.925 + (qr_weight + style_modifier) * 0.0125,2),
             ),
@@ -195,28 +196,11 @@ def prepare_img2img_request(
     return req
 
 
-def prepare_runware_request(*args, **kwargs):
-    request = prepare_img2img_request(*args, **kwargs)
-    request["loras"] = [
-        {"model_name": item.model_name, "strength": float(item.strength)}
-        for item in request["loras"]
-    ]
-    request["controlnet_units"] = [
-        {key: getattr(item, key) for key in (
-            "image_base64", "model_name", "strength", "guidance_start", "guidance_end",
-        )}
-        for item in request["controlnet_units"]
-    ]
-    return request
-
-
 # ---------------------------------------------------------------------------- #
 #                            CREATE WATERMARKED B64 IMAGE                            #
 # ---------------------------------------------------------------------------- #
 
-# QR generation constants — must match generate_controller.py's
-# qrcode.QRCode(box_size=10, border=4) exactly, since the geometry below is
-# derived from the real QR's module count.
+# Shared QR geometry for guide generation and watermarking.
 QR_BOX_SIZE = 10
 QR_BORDER = 4
 QR_FINDER_MODULES = 7  # a QR finder pattern is always a 7x7-module block
@@ -314,14 +298,11 @@ def create_watermark(image, modules_count):
 def prepare_doc(
     req, seed, website, qr_weight, user_id, prompt, style_prompt, style_title, style_id=None
 ):
-    brightness = req["controlnet_units"][0]
-    if isinstance(brightness, dict):
-        brightness = SimpleNamespace(**brightness)
     # sampler_name = req["sampler_name"]
-    # control_mode_0 = brightness.control_mode.value
-    model_0 = brightness.model_name
-    # module_0 = brightness.module.value
-    # resize_mode_0 = brightness.resize_mode.value
+    # control_mode_0 = req["controlnet_units"][0].control_mode.value
+    model_0 = req["controlnet_units"][0]["model_name"]
+    # module_0 = req["controlnet_units"][0].module.value
+    # resize_mode_0 = req["controlnet_units"][0].resize_mode.value
 
     # control_mode_1 = req["controlnet_units"][1].control_mode.value
     # model_1 = req["controlnet_units"][1].model_name
@@ -351,18 +332,18 @@ def prepare_doc(
             # control_mode=control_mode_0,
             model=model_0,
             # module=module_0,
-            weight=brightness.strength,
-            guidance_start=brightness.guidance_start,
-            guidance_end=brightness.guidance_end,
+            weight=req["controlnet_units"][0]["strength"],
+            guidance_start=req["controlnet_units"][0]["guidance_start"],
+            guidance_end=req["controlnet_units"][0]["guidance_end"],
             # resize_mode=resize_mode_0,
         ),
         # controlnet1=ControlNet(
         #     # control_mode=control_mode_1,
         #     model=model_1,
         #     # module=module_1,
-        #     weight=brightness.strength,
-        #     guidance_start=brightness.guidance_start,
-        #     guidance_end=brightness.guidance_end,
+        #     weight=req["controlnet_units"][0].strength,
+        #     guidance_start=req["controlnet_units"][0].guidance_start,
+        #     guidance_end=req["controlnet_units"][0].guidance_end,
         #     # resize_mode=resize_mode_1,
         # ),
     )

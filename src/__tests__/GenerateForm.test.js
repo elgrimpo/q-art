@@ -262,7 +262,7 @@ describe('GenerateForm', () => {
   test('updates the loader percent as progress polls come back, then navigates on success', async () => {
     mockStartGeneration.mockResolvedValueOnce({ job_id: 'job-3' })
     mockGetGenerationProgress
-      .mockResolvedValueOnce({ status: 'processing', percent: 20, stage: 'novita', eta: 5 })
+      .mockResolvedValueOnce({ status: 'processing', percent: 20, stage: 'generate', eta: 5 })
       .mockResolvedValueOnce(succeeded({ _id: 'img_abc' }))
 
     resetStore({
