@@ -1,3 +1,5 @@
+jest.mock("../_utils/acquisition", () => ({ acquisitionContext: () => ({ properties: {}, sessionId: 123 }) }));
+
 // src/__tests__/ImageSidebar.test.js
 import React from 'react'
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
@@ -77,7 +79,7 @@ test('fires Purchase Abandoned when returning with ?canceled=true', async () => 
   await renderSidebar()
 
   await waitFor(() =>
-    expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_ABANDONED, { imageId: 'img1', traffic_type: 'test' }),
+    expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_ABANDONED, { imageId: 'img1', traffic_type: 'test' }, { session_id: 123 }),
   )
   expect(mockUnlockImage).not.toHaveBeenCalled()
 })
@@ -104,7 +106,7 @@ test('fires Purchase Failed (fulfillment) when the post-payment unlock throws', 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, {
       imageId: 'img1', stage: 'fulfillment', traffic_type: 'test',
-    }),
+    }, { session_id: 123 }),
   )
 })
 

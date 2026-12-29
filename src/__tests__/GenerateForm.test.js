@@ -1,3 +1,5 @@
+jest.mock("../_utils/acquisition", () => ({ acquisitionContext: () => ({ properties: {}, sessionId: 123 }) }));
+
 /**
  * GenerateForm component tests
  *
@@ -258,7 +260,7 @@ describe('GenerateForm', () => {
     })
     const requestId = mockStartGeneration.mock.calls[0][2]
     expect(amplitude.track).toHaveBeenCalledWith(
-      'QR Generation Submission Unconfirmed', expect.objectContaining({ request_id: requestId }),
+      'QR Generation Submission Unconfirmed', expect.objectContaining({ request_id: requestId }), { session_id: 123 },
     )
   })
 
@@ -283,7 +285,7 @@ describe('GenerateForm', () => {
     await waitFor(() => expect(getGenerateBtn()).toBeEnabled())
     expect(useStore.getState().alert.message).toBe('Failed to generate image. Please try again.')
     expect(amplitude.track).not.toHaveBeenCalledWith(
-      'QR Generation Submission Unconfirmed', expect.anything(),
+      'QR Generation Submission Unconfirmed', expect.anything(), { session_id: 123 },
     )
   })
 

@@ -1,21 +1,16 @@
 import * as amplitude from "@amplitude/analytics-browser";
-import useCases from "./use-cases.json";
+import { useStore } from "../store";
+import { acquisitionContext } from "./acquisition";
+import { creatorPage, creatorUseCase } from "./acquisitionRules";
+
+export { creatorPage, creatorUseCase };
 
 const ENTRY_PAGE_KEY = "qart_creator_entry_page";
-const INTERNAL_FLAG_KEY = "qart_is_internal";
-const PUBLIC_PAGES = new Set(["/", "/generate", "/styles", "/mycodes", "/explore", "/how-it-works", "/faq"]);
+export const INTERNAL_FLAG_KEY = "qart_is_internal";
+const INTERNAL_EMAILS = ["biedermann.chris@gmail.com", "christopherpeterman812@gmail.com"];
 
-const useCasePaths = new Set(useCases.map(({ slug }) => `/use-cases/${slug}`));
-
-export function creatorUseCase(pathname) {
-  return useCasePaths.has(pathname) ? pathname.slice("/use-cases/".length) : undefined;
-}
-
-export function creatorPage(pathname) {
-  if (PUBLIC_PAGES.has(pathname) || useCasePaths.has(pathname)) return pathname;
-  if (pathname?.startsWith("/styles/")) return "/styles/[slug]";
-  if (pathname?.startsWith("/images/")) return "/images/[id]";
-  return "other";
+export function isInternalCreator(user) {
+  return Boolean(user && !user.is_guest && (user.is_admin || INTERNAL_EMAILS.includes(user.email)));
 }
 
 export function creatorEntryPage() {
@@ -34,6 +29,7 @@ export function creatorEntryPage() {
 export function creatorTrafficType() {
   if (typeof window === "undefined") return "unknown";
   if (!["www.qr-ai.co", "qr-ai.co"].includes(window.location.hostname)) return "test";
+  if (isInternalCreator(useStore.getState().user)) return "internal";
   try {
     const tag = new URLSearchParams(window.location.search).get("internal");
     if (tag === "1" || (tag !== "0" && localStorage.getItem(INTERNAL_FLAG_KEY) === "true")) return "internal";
@@ -44,11 +40,15 @@ export function creatorTrafficType() {
 }
 
 export function creatorGenerationContext(entryPoint, retryOf) {
-  const slug = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("use_case");
+  const acquisition = acquisitionContext();
+  if (!acquisition) return undefined;
+  const slug = new URLSearchParams(window.location.search).get("use_case");
   const presetPage = `/use-cases/${slug}`;
   return {
     device_id: amplitude.getDeviceId?.(),
-    entry_page: useCasePaths.has(presetPage) ? presetPage : creatorEntryPage(),
+    session_id: acquisition.sessionId,
+    acquisition: acquisition.properties,
+    entry_page: creatorUseCase(presetPage) ? presetPage : creatorEntryPage(),
     entry_point: entryPoint,
     retry_of: retryOf,
     traffic_type: creatorTrafficType(),
@@ -56,21 +56,23 @@ export function creatorGenerationContext(entryPoint, retryOf) {
 }
 
 export function trackCreatorEvent(name, properties, options) {
+  const acquisition = acquisitionContext();
+  if (!acquisition) return;
   const useCase = creatorUseCase(properties?.entry_page);
   const eventProperties = {
     traffic_type: creatorTrafficType(),
     ...(useCase && { use_case: useCase }),
     ...properties,
+    ...acquisition.properties,
   };
-  if (options) return amplitude.track(name, eventProperties, options);
-  return amplitude.track(name, eventProperties);
+  return amplitude.track(name, eventProperties, { ...options, session_id: acquisition.sessionId });
 }
 
 export function creatorImageProperties(image) {
   return {
     imageId: image._id,
     ...(image.generation_job_id && { job_id: image.generation_job_id }),
-    ...(useCasePaths.has(image.generation_entry_page) && { entry_page: image.generation_entry_page }),
+    ...(creatorUseCase(image.generation_entry_page) && { entry_page: image.generation_entry_page }),
   };
 }
 

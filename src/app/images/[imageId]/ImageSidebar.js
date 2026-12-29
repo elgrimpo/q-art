@@ -42,7 +42,6 @@ import AdminImageInfoDialog from "./AdminImageInfoDialog";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useStore } from "@/store";
 import { unlockImage, bookmarkImage, deleteImage } from "@/_utils/ImagesUtils";
-import * as amplitude from "@amplitude/analytics-browser";
 import { creatorImageProperties, trackCreatorEvent } from "@/_utils/creatorAnalytics";
 import { EVENTS, trackUnlockRevenue } from "@/_utils/analytics";
 
@@ -235,7 +234,7 @@ export default function ImageSidebar({
   const handleAdminDelete = async () => {
     handleMenuClose();
     try {
-      amplitude.track("Delete Image");
+      trackCreatorEvent("Delete Image");
       await deleteImage(currentImage._id);
       openAlert("success", "Image deleted successfully");
       if (customDeleteAction) customDeleteAction();

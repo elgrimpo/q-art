@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from datetime import timezone
 from pathlib import Path
 from uuid import UUID
@@ -11,12 +12,46 @@ import httpx
 
 logger = logging.getLogger(__name__)
 URL = "https://api2.amplitude.com/2/httpapi"
-ENTRY_PAGES = {"/", "/generate", "/styles", "/styles/[slug]", "/images/[id]", "/mycodes",
-               "/explore", "/how-it-works", "/faq", "other"}
-with (Path(__file__).resolve().parents[2] / "src/_utils/use-cases.json").open(encoding="utf-8") as file:
+ANALYTICS_DATA_DIR = Path(__file__).resolve().parents[2] / "src/_utils"
+with (ANALYTICS_DATA_DIR / "acquisition-pages.json").open(encoding="utf-8") as file:
+    ENTRY_PAGES = set(json.load(file))
+with (ANALYTICS_DATA_DIR / "use-cases.json").open(encoding="utf-8") as file:
     USE_CASES_BY_PAGE = {f"/use-cases/{page['slug']}": page["slug"] for page in json.load(file)}
 ENTRY_PAGES.update(USE_CASES_BY_PAGE)
 ENTRY_POINTS = {"generate", "iterate", "newVariation", "retry"}
+CHANNELS = {"campaign", "organic_search", "ai_referral", "social", "other_referral", "direct", "unknown"}
+UTM_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")
+CAMPAIGN_SLUG = re.compile(r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*")
+HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+CONTINUATION_HOSTS = ("qr-ai.co", "accounts.google.com", "stripe.com")
+
+
+def acquisition_properties(values):
+    if not isinstance(values, dict):
+        return {}
+    properties = {}
+    for prefix in ("first_touch_", "session_"):
+        channel = values.get(prefix + "channel")
+        page = values.get(prefix + "landing_path")
+        if not isinstance(channel, str) or channel not in CHANNELS:
+            continue
+        properties[prefix + "channel"] = channel
+        properties[prefix + "status"] = "incomplete" if channel == "unknown" else "complete"
+        properties[prefix + "landing_path"] = page if isinstance(page, str) and page in ENTRY_PAGES else "other"
+        domain = values.get(prefix + "external_domain")
+        if (
+            isinstance(domain, str) and len(domain) <= 253 and HOSTNAME.fullmatch(domain)
+            and not any(domain == host or domain.endswith("." + host) for host in CONTINUATION_HOSTS)
+        ):
+            properties[prefix + "external_domain"] = domain
+        for field in UTM_FIELDS:
+            tag = values.get(prefix + field)
+            if isinstance(tag, str) and len(tag) <= 48 and CAMPAIGN_SLUG.fullmatch(tag):
+                properties[prefix + field] = tag
+        click_id_present = values.get(prefix + "click_id_present")
+        if isinstance(click_id_present, bool):
+            properties[prefix + "click_id_present"] = click_id_present
+    return properties
 
 
 def ingestion_key():
@@ -46,10 +81,15 @@ def identity(metadata, user, request_key=None):
         request_id = str(UUID(request_key))
     except (AttributeError, TypeError, ValueError):
         request_id = None
+    session_id = metadata.get("session_id")
+    # Amplitude session IDs are Unix epoch milliseconds.
+    valid_session = type(session_id) is int and 1_000_000_000_000 <= session_id < 10_000_000_000_000
     return {
         "device_id": device_id,
+        **({"session_id": session_id} if valid_session else {}),
         "user_id": None if user.get("is_guest") else user["user_id"],
         "properties": {
+            **acquisition_properties(metadata.get("acquisition")),
             "entry_page": entry_page,
             **({"use_case": use_case} if use_case else {}),
             "entry_point": entry_point if isinstance(entry_point, str) and entry_point in ENTRY_POINTS else "other",
@@ -74,6 +114,7 @@ def event(row, name, suffix, instant, **properties):
     return {
         "event_type": name,
         "device_id": identity["device_id"],
+        **({"session_id": identity["session_id"]} if "session_id" in identity else {}),
         **({"user_id": identity["user_id"]} if identity["user_id"] else {}),
         "insert_id": f"qr-{row['_id']}-{suffix}",
         "time": round(instant.timestamp() * 1000),

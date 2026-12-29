@@ -1,8 +1,8 @@
 "use client";
+import { trackCreatorEvent } from "@/_utils/creatorAnalytics";
 
 //Libraries imports
 import React from "react";
-import * as amplitude from "@amplitude/analytics-browser";
 
 
 // App imports
@@ -20,7 +20,7 @@ export default function DeleteButton(props) {
   const handleDelete = async (image) => {
     try {
       // Delete image from database
-      amplitude.track("Delete Image")
+      trackCreatorEvent("Delete Image")
       await deleteImage(image._id);
 
       // Toaster for successful deletion

@@ -6,10 +6,6 @@ import { revalidateTag } from "next/cache";
 import { authOptions } from "../app/api/auth/[...nextauth]/route";
 import { getBackendToken } from "./backendAuth";
 
-const getBaseUrl = () => {
-  return process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
-};
-
 export const getUserInfo = async () => {
   try {
     const session = await getServerSession(authOptions);
@@ -18,7 +14,6 @@ export const getUserInfo = async () => {
     if (!session?.user) {
       return {
         needsAnonymousAuth: true,
-        callbackUrl: getBaseUrl(),
       };
     }
 
@@ -33,7 +28,6 @@ export const getUserInfo = async () => {
 
       return {
         needsAnonymousAuth: true,
-        callbackUrl: getBaseUrl(),
       };
     }
 

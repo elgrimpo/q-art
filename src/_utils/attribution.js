@@ -1,5 +1,7 @@
 import { identify, Identify } from "@amplitude/analytics-browser";
 
+import { campaignSlug } from "./acquisitionRules";
+
 const PARAM = "variant";
 const STORAGE_KEY = "qrai_landing_variant";
 
@@ -10,7 +12,7 @@ const STORAGE_KEY = "qrai_landing_variant";
 export function captureLandingVariant() {
   if (typeof window === "undefined") return;
 
-  const param = new URLSearchParams(window.location.search).get(PARAM);
+  const param = campaignSlug(new URLSearchParams(window.location.search).get(PARAM));
   if (param) {
     try {
       window.localStorage.setItem(STORAGE_KEY, param);
@@ -22,7 +24,7 @@ export function captureLandingVariant() {
   let variant = param;
   if (!variant) {
     try {
-      variant = window.localStorage.getItem(STORAGE_KEY);
+      variant = campaignSlug(window.localStorage.getItem(STORAGE_KEY));
     } catch {
       variant = null;
     }

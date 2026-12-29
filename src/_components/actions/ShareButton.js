@@ -1,4 +1,5 @@
 "use client";
+import { trackCreatorEvent } from "@/_utils/creatorAnalytics";
 
 //Libraries imports
 import React from "react";
@@ -19,7 +20,6 @@ import {
   XIcon,
 } from "react-share";
 import { Menu, MenuItem, ListItemIcon, ListItemText } from "@mui/material";
-import * as amplitude from "@amplitude/analytics-browser";
 
 // App imports
 import StyledIconButton from "@/_components/StyledIconButton.js";
@@ -36,7 +36,7 @@ export default function ShareButton(props) {
   };
   const handleClose = (social) => {
     setAnchorEl(null);
-    amplitude.track("Share Image", { social: social })
+    trackCreatorEvent("Share Image", { social: social })
   };
 
   const shareUrl = `https://www.qr-ai.co/images/${image?._id}`;

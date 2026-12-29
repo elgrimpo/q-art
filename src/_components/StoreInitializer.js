@@ -4,25 +4,28 @@ import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useStore } from "../store"
 import { signIn, useSession } from "next-auth/react"
+import { acquisitionContext } from "../_utils/acquisition"
 
 export function StoreInitializer({ user, children }) {
     const { data: session } = useSession();
     const pathname = usePathname();
-    // Public use-case pages stay open for first-time visitors. The sign-in
-    // page already handles the guest session when a visitor opens Generate.
-    const skipGuestRedirect = pathname?.startsWith("/use-cases/") || pathname === "/api/auth/signin";
+    // Mirrors the protected-route middleware. Public landing pages can render
+    // and record a consented visit before the visitor opens a protected page.
+    const needsGuest = Boolean(pathname?.match(/^\/(?:generate|mycodes|profile|images)(?:\/|$)/));
     
     useEffect(() => {
         if (user?.needsAnonymousAuth) {
-            if (skipGuestRedirect) return;
-            signIn("anonymous", { 
-                callbackUrl: pathname === "/generate" ? window.location.href : user.callbackUrl,
+            useStore.setState({ user: {} });
+            if (!needsGuest) return;
+            acquisitionContext();
+            signIn("anonymous", {
+                callbackUrl: window.location.href,
                 redirect: true
             });
         } else {
             useStore.setState({ user });
         }
-    }, [user, pathname, skipGuestRedirect]);
+    }, [user, needsGuest, pathname]);
 
     // If we have a session but no user, update the store with session user
     useEffect(() => {

@@ -13,8 +13,9 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-test("first-time visitors stay on the public use-case page", () => {
-  usePathname.mockReturnValue("/use-cases/weddings");
+test.each(["/use-cases/weddings", "/pricing", "/styles/ghibli-qr-code", "/privacy"])(
+  "first-time visitors stay on the public page %s", (path) => {
+  usePathname.mockReturnValue(path);
   render(<StoreInitializer user={signedOut}>Wedding QR codes</StoreInitializer>);
   expect(screen.getByText("Wedding QR codes")).toBeVisible();
   expect(signIn).not.toHaveBeenCalled();

@@ -1,108 +1,112 @@
 "use client";
-import { useEffect, createContext } from "react";
+import { useEffect, useRef, useState, createContext } from "react";
 import { usePathname } from "next/navigation";
-import { creatorEntryPage, creatorPage, creatorUseCase, trackCreatorEvent } from "../_utils/creatorAnalytics";
-import { init, track, identify, setUserId, Identify } from "@amplitude/analytics-browser";
+import { Box, Button, Stack, Typography } from "@mui/material";
+import { init, identify, setUserId, setOptOut, Identify } from "@amplitude/analytics-browser";
 import { useStore } from "../store";
 import { captureLandingVariant } from "../_utils/attribution";
+import {
+  INTERNAL_FLAG_KEY, creatorEntryPage, creatorPage, isInternalCreator, trackCreatorEvent,
+} from "../_utils/creatorAnalytics";
+import { acquisitionContext, getConsent, setConsent } from "../_utils/acquisition";
 
 const AMPLITUDE_API_KEY = process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY;
 
-const INTERNAL_EMAILS = [
-  "biedermann.chris@gmail.com",
-  "christopherpeterman812@gmail.com",
-];
-
-// Once a browser is known to be internal we remember it here, so we keep
-// tagging it even in later anonymous/guest sessions (no re-sign-in needed).
-const INTERNAL_FLAG_KEY = "qart_is_internal";
-
-const markInternal = () => {
-  const identifyEvent = new Identify();
-  identifyEvent.set("is_internal", true);
-  identify(identifyEvent);
-};
-
 export const AmplitudeContext = createContext({});
 
-const AmplitudeContextProvider = ({ children }) => {
+export default function AmplitudeContextProvider({ children }) {
   const user = useStore((state) => state.user);
   const pathname = usePathname();
+  const [consent, setConsentState] = useState(undefined);
+  const [showPreferences, setShowPreferences] = useState(false);
+  const initialized = useRef(false);
+  const identifiedUser = useRef(null);
+  const signedIn = Boolean(user?.email && !user.is_guest);
+  const userId = signedIn ? user._id : undefined;
+  const staff = isInternalCreator(user);
 
   useEffect(() => {
-    init(AMPLITUDE_API_KEY, {
-      defaultTracking: { pageViews: false, formInteractions: false, fileDownloads: false },
-    });
-    creatorEntryPage();
-    captureLandingVariant();
-
-    // Browser-level internal tagging, independent of auth. Visit any page with
-    // ?internal=1 once to opt this browser in (?internal=0 to opt out); after
-    // that the flag persists and re-applies on every load, guest or not.
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("internal") === "1") {
-        localStorage.setItem(INTERNAL_FLAG_KEY, "true");
-      } else if (params.get("internal") === "0") {
-        localStorage.removeItem(INTERNAL_FLAG_KEY);
-      }
-      if (localStorage.getItem(INTERNAL_FLAG_KEY) === "true") {
-        markInternal();
-      }
-    } catch {
-      // localStorage unavailable (private mode, SSR edge) — skip silently.
-    }
+    const refresh = () => setConsentState(getConsent() ?? null);
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
   }, []);
 
   useEffect(() => {
-    if (!user?.email || user?.is_guest) return;
+    // The guest sign-in document is an intermediate redirect, not a landing.
+    if (!pathname || pathname.startsWith("/api/auth/")) return;
+    if (consent !== "granted") {
+      if (initialized.current) setOptOut(true);
+      return;
+    }
+    if (!initialized.current) {
+      const acquisition = acquisitionContext();
+      init(AMPLITUDE_API_KEY, {
+        defaultTracking: false,
+        optOut: false,
+        sessionId: acquisition?.sessionId,
+      });
+      initialized.current = true;
+      captureLandingVariant();
+    } else {
+      setOptOut(false);
+    }
 
-    setUserId(user._id);
-
-    let isInternal = user.is_admin || INTERNAL_EMAILS.includes(user.email);
+    const internalTag = new URLSearchParams(window.location.search).get("internal");
+    let browserInternal = internalTag === "1";
     try {
-      isInternal = Boolean(isInternal || localStorage.getItem(INTERNAL_FLAG_KEY) === "true");
+      if (internalTag === "0") localStorage.removeItem(INTERNAL_FLAG_KEY);
+      if (staff || browserInternal) localStorage.setItem(INTERNAL_FLAG_KEY, "true");
+      browserInternal = localStorage.getItem(INTERNAL_FLAG_KEY) === "true";
     } catch {
-      isInternal = Boolean(isInternal);
+      // Still identify known staff if the browser blocks storage.
     }
-
-    const identifyEvent = new Identify();
-    identifyEvent.set("is_internal", isInternal);
-    identify(identifyEvent);
-
-    // Remember an internal sign-in so this browser stays tagged next time,
-    // even if the later session is an anonymous guest one.
-    if (isInternal) {
-      try {
-        localStorage.setItem(INTERNAL_FLAG_KEY, "true");
-      } catch {
-        // ignore
-      }
+    if (identifiedUser.current !== userId) setUserId(userId);
+    identifiedUser.current = userId;
+    if (userId || staff || browserInternal || internalTag === "0") {
+      const event = new Identify();
+      event.set("is_internal", Boolean(staff || browserInternal));
+      identify(event);
     }
-  }, [user]);
+  }, [consent, pathname, staff, userId]);
 
   useEffect(() => {
-    if (!pathname) return;
-    const page = creatorPage(pathname);
-    const useCase = creatorUseCase(page);
+    if (consent !== "granted" || !pathname || pathname.startsWith("/api/auth/")) return;
     trackCreatorEvent("[Amplitude] Page Viewed", {
-      "[Amplitude] Page Path": page,
-      ...(useCase && { use_case: useCase }),
+      "[Amplitude] Page Path": creatorPage(pathname),
       entry_page: creatorEntryPage(),
     });
-  }, [pathname]);
+  }, [consent, pathname]);
 
-  const trackAmplitudeEvent = (eventName, eventProperties) => {
-    track(eventName, eventProperties);
+  const choose = (granted) => {
+    setConsent(granted);
+    setConsentState(getConsent() ?? null);
+    setShowPreferences(false);
   };
-
-  const value = { trackAmplitudeEvent };
+  const showBanner = pathname && !pathname.startsWith("/api/auth/") &&
+    (showPreferences || (consent === null && Boolean(AMPLITUDE_API_KEY)));
 
   return (
-    <AmplitudeContext.Provider value={value}>
+    <AmplitudeContext.Provider value={{
+      trackAmplitudeEvent: trackCreatorEvent,
+      openAnalyticsPreferences: () => setShowPreferences(true),
+    }}>
       {children}
+      {showBanner && (
+        <Box component="section" aria-label="Analytics preferences" sx={{
+          position: "fixed", bottom: 16, left: 16, right: 16, maxWidth: 480, zIndex: 1200,
+          mx: "auto", p: 2, border: 1, borderColor: "divider", borderRadius: 2,
+          bgcolor: "background.paper", boxShadow: 4,
+        }}>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            Allow optional analytics to help us understand how people find and use QR AI?
+          </Typography>
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            <Button onClick={() => choose(false)}>Decline</Button>
+            <Button variant="contained" onClick={() => choose(true)}>Allow analytics</Button>
+          </Stack>
+        </Box>
+      )}
     </AmplitudeContext.Provider>
   );
-};
-
-export default AmplitudeContextProvider;
+}

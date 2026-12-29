@@ -1,5 +1,7 @@
 import { Box, Typography } from "@mui/material";
 
+import AnalyticsPreferences from "@/_components/AnalyticsPreferences";
+
 export const metadata = {
   title: "Privacy Policy | QR AI",
   description:
@@ -95,9 +97,9 @@ export default function PrivacyPage() {
           profile with us. Subject to Google&rsquo;s Privacy Policy.
         </li>
         <li>
-          <strong>Amplitude</strong> — provides product analytics. We send anonymized event data
-          (e.g., page views, feature usage) to Amplitude to understand how the Service is used.
-          Amplitude may set cookies or use device identifiers. Subject to Amplitude&rsquo;s Privacy Policy.
+          <strong>Amplitude</strong> provides optional product analytics. If you allow analytics, we use
+          page views, feature events, device or account identifiers, and limited referral and campaign
+          information to measure how people find and use QR AI.
         </li>
         <li>
           <strong>Stripe (Stripe, Inc.)</strong> — processes credit purchases and payments. When
@@ -120,11 +122,10 @@ export default function PrivacyPage() {
         4. Cookies and Local Storage
       </Typography>
       <Typography component="p" sx={{ mb: 3, lineHeight: 1.8 }}>
-        We use session cookies to maintain your authenticated state. Amplitude may set analytics
-        cookies to track usage across sessions. We do not currently use advertising cookies. You can
-        disable cookies in your browser settings; note that this may prevent some Service features
-        from working correctly.
+        We use session cookies to maintain your authenticated state. Optional analytics uses cookies
+        and local storage to remember your choice and measure visits across sessions.
       </Typography>
+      <AnalyticsPreferences />
 
       <Typography variant="h2" color="primary" sx={{ fontSize: "1.4rem", mt: 4, mb: 1 }}>
         5. Data Retention

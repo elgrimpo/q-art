@@ -215,7 +215,7 @@ function GenerateForm() {
     try {
       const generationNumber = nextGenerationNumber();
       trackCreatorEvent("Generate Image", {
-        entry_page: analytics.entry_page,
+        entry_page: analytics?.entry_page,
         userId: user?.id,
         request_id: requestId,
         style_title: generateFormValues.style_title,
@@ -238,12 +238,12 @@ function GenerateForm() {
       const { job_id } = await startGeneration(generateForm, user, requestId, analytics);
       rememberPreviewJob(job_id, {
         startedAt, requestId, styleId: generateForm.style_id, entryPoint: "generate",
-        entryPage: analytics.entry_page,
+        entryPage: analytics?.entry_page,
       });
       setJobId(job_id);
     } catch (error) {
       trackCreatorEvent("QR Generation Submission Unconfirmed", {
-        request_id: requestId, entry_page: analytics.entry_page, entry_point: analytics.entry_point,
+        request_id: requestId, entry_page: analytics?.entry_page, entry_point: analytics?.entry_point,
       });
       console.error("Generation submission could not be confirmed:", error);
       if (error.message === "InsufficientCredits") {

@@ -1,6 +1,7 @@
 import { revenue, Revenue } from "@amplitude/analytics-browser";
 
-import { trackCreatorEvent } from "./creatorAnalytics";
+import { acquisitionContext } from "./acquisition";
+import { creatorTrafficType, trackCreatorEvent } from "./creatorAnalytics";
 
 export const EVENTS = {
   CHECKOUT_STARTED: "Checkout Started",
@@ -17,6 +18,8 @@ export const PRODUCT_ID = "hd_unlock";
 // revenue_amount / unverified_revenue properties). Client-reported revenue —
 // reconcile against Stripe later if a server-side integration is added.
 export function trackUnlockRevenue(imageId, jobId) {
+  const acquisition = acquisitionContext();
+  if (!acquisition) return;
   trackCreatorEvent(EVENTS.PURCHASE_COMPLETED, {
     imageId,
     ...(jobId && { job_id: jobId }),
@@ -27,6 +30,7 @@ export function trackUnlockRevenue(imageId, jobId) {
   const revenueEvent = new Revenue()
     .setProductId(PRODUCT_ID)
     .setPrice(UNLOCK_PRICE)
-    .setQuantity(1);
-  revenue(revenueEvent);
+    .setQuantity(1)
+    .setEventProperties({ traffic_type: creatorTrafficType(), ...acquisition.properties });
+  revenue(revenueEvent, { session_id: acquisition.sessionId, insert_id: "qr-revenue-" + imageId });
 }
