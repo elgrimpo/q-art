@@ -447,10 +447,28 @@ def test_bundled_papercut_uses_runware_with_only_the_key(monkeypatch):
     assert plan["runware_recipe"]["model"] == "civitai:7279@90599"
     assert plan["runware_recipe"]["steps"] == 16
 
-    style.style_key = "illustration"
-    with pytest.raises(HTTPException) as deferred:
+
+def test_bundled_illustration_sends_only_drawing(monkeypatch, png_data):
+    monkeypatch.setenv("RUNWARE_KEY", "test-key")
+    drawing = SimpleNamespace(model_name="Drawing_85106", strength="0.5")
+    style = SimpleNamespace(
+        style_key="illustration", version=1, is_active=True, sd_model="colorful_v31_62333.safetensors",
+        loras=[drawing],
+    )
+    recipe = plan_runware(style)["runware_recipe"]
+    image_request = prepare_img2img_request(
+        "a garden picnic", "", style.sd_model, 42715, png_data, 1, "illustration",
+    )
+    apply_runware_recipe(image_request, recipe)
+    task = build_task(image_request, str(uuid.uuid4()))
+    assert task["model"] == "civitai:7279@90599"
+    assert task["steps"] == 30
+    assert task["lora"] == [{"model": "civitai:110244@118849", "weight": 0.5}]
+
+    style.loras = [SimpleNamespace(model_name="Comic_book_7_E10", strength="0.6"), drawing]
+    with pytest.raises(HTTPException) as mismatch:
         plan_runware(style)
-    assert deferred.value.status_code == 422
+    assert mismatch.value.status_code == 422
 
 
 @pytest.mark.asyncio

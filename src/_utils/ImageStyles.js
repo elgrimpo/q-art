@@ -769,7 +769,6 @@ export const styles = [
   {
     id: "6a4cfaef4021f21026e477f9",
     title: "Illustration",
-    generationAvailable: false,
     image_url:
       "https://qrartimages.s3.us-west-1.amazonaws.com/6a4bb59e2cfa329e8d58854c.png",
     landingPage: {

@@ -36,9 +36,9 @@ describe('ImageStyles frontend shape', () => {
   })
 })
 
-test('keeps Illustration in the catalog and excludes it from generation', () => {
+test('offers Illustration in the catalog and for generation', () => {
   expect(styles.some((style) => style.title === 'Illustration')).toBe(true)
-  expect(generationStyles.some((style) => style.title === 'Illustration')).toBe(false)
+  expect(generationStyles.some((style) => style.title === 'Illustration')).toBe(true)
 })
 
 describe('selectRandomStyle', () => {

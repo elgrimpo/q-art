@@ -118,6 +118,24 @@
       "steps": 16,
       "style_version": 1
     },
+    "illustration": {
+      "controls": {
+        "control_v1p_sd15_brightness": "runware:6@2",
+        "control_v1p_sd15_qrcode_monster_v2": "civitai:476417@529883"
+      },
+      "loras": [
+        {
+          "model": "civitai:110244@118849",
+          "source": "Drawing_85106",
+          "weight": 0.5
+        }
+      ],
+      "model": "civitai:7279@90599",
+      "scheduler": "DPM++ 2M SDE Karras",
+      "source_model": "colorful_v31_62333.safetensors",
+      "steps": 30,
+      "style_version": 1
+    },
     "ink": {
       "controls": {
         "control_v1p_sd15_brightness": "runware:6@2",

@@ -116,10 +116,7 @@ STYLES = [
     {
         "title": "Illustration",
         "prompt": "illustration, stylized, painterly, soft colors, clean linework, detailed, Zylagidam art style",
-        "loras": [
-            {"model_name": "Comic_book_7_E10", "strength": 0.6},
-            {"model_name": "Drawing_85106", "strength": 0.5},
-        ],
+        "loras": [{"model_name": "Drawing_85106", "strength": 0.5}],
         "style_modifier": 0.5,
         "sd_model": "colorful_v31_62333.safetensors",
     },
