@@ -461,7 +461,7 @@ def test_bundled_papercut_uses_runware_with_only_the_key(monkeypatch):
     )
     plan = plan_runware(style)
     assert plan["runware_recipe"]["model"] == "civitai:7279@90599"
-    assert plan["runware_recipe"]["steps"] == 16
+    assert plan["runware_recipe"]["steps"] == 30
 
 
 def test_bundled_illustration_sends_only_drawing(monkeypatch, png_data):

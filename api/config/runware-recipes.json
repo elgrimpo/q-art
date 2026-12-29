@@ -15,7 +15,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "chinese-art": {
@@ -38,7 +38,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "cyberpunk": {
@@ -56,7 +56,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "doodle-art": {
@@ -74,7 +74,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "expressionism": {
@@ -92,7 +92,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "ghibli": {
@@ -115,7 +115,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "illustration": {
@@ -156,7 +156,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "low-poly-art": {
@@ -174,7 +174,7 @@
       "model": "civitai:25694@134065",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "epicrealism_pureEvolutionV5_97793.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "oil-painting": {
@@ -192,7 +192,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "photography": {
@@ -210,7 +210,7 @@
       "model": "civitai:15003@198401",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "cyberrealistic_v40_151857.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "ukiyo-e": {
@@ -222,7 +222,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "vector-art": {
@@ -240,7 +240,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     },
     "watercolor": {
@@ -258,7 +258,7 @@
       "model": "civitai:7279@90599",
       "scheduler": "DPM++ 2M SDE Karras",
       "source_model": "colorful_v31_62333.safetensors",
-      "steps": 16,
+      "steps": 30,
       "style_version": 1
     }
   }
