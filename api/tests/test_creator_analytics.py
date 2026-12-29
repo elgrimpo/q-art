@@ -34,6 +34,28 @@ def test_terminal_payload_uses_only_funnel_properties():
     }
 
 
+def test_use_case_attribution_is_derived_from_the_allowlisted_page():
+    metadata = {
+        "device_id": str(uuid4()),
+        "entry_page": "/use-cases/weddings",
+        "use_case": "user-supplied-value",
+        "prompt": "private prompt",
+        "website": "https://private.example",
+    }
+    properties = creator_analytics.identity(metadata, {"is_guest": True})["properties"]
+    assert properties == {
+        "entry_page": "/use-cases/weddings",
+        "entry_point": "other",
+        "traffic_type": "unknown",
+        "use_case": "weddings",
+    }
+
+    metadata["entry_page"] = "/use-cases/weddings?prompt=private"
+    properties = creator_analytics.identity(metadata, {"is_guest": True})["properties"]
+    assert properties["entry_page"] == "other"
+    assert "use_case" not in properties
+
+
 async def test_finish_updates_job_and_enqueues_terminal_together(monkeypatch):
     job_id = str(uuid4())
     row = {

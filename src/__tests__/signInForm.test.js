@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -6,14 +7,15 @@ jest.mock('next-auth/react', () => ({
   useSession: () => ({ data: null }),
 }))
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: jest.fn() }),
-  useSearchParams: () => ({ get: () => null }),
+  useSearchParams: jest.fn(),
 }))
 
 import { signIn } from 'next-auth/react'
+import { useSearchParams } from 'next/navigation'
 import SignIn from '../app/api/auth/signin/signIn'
 
 beforeEach(() => {
+  useSearchParams.mockReturnValue(new URLSearchParams())
   global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
 })
 afterEach(() => jest.clearAllMocks())
@@ -79,3 +81,22 @@ test('does a full-page navigation on successful verification so the layout re-re
     })
   }
 })
+
+test.each([
+  ["/generate?use_case=weddings&style=watercolor-qr-code", window.location.origin + "/generate?use_case=weddings&style=watercolor-qr-code"],
+  ["https://external.example/generate", "/generate"],
+])("the anonymous sign-in page validates callback %s", async (callbackUrl, expected) => {
+  useSearchParams.mockReturnValue(new URLSearchParams({ anonymous: "true", callbackUrl }));
+  signIn.mockResolvedValueOnce({ ok: false, error: "Test fixture" });
+  const error = jest.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    render(<StrictMode><SignIn /></StrictMode>);
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("anonymous", {
+      callbackUrl: expected,
+      redirect: false,
+    }));
+    expect(signIn).toHaveBeenCalledTimes(1)
+  } finally {
+    error.mockRestore();
+  }
+});

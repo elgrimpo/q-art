@@ -1,5 +1,7 @@
 import { stylesWithLandingPage } from "@/_utils/ImageStyles";
 
+import { canonicalUseCaseUrl, useCases } from "@/_utils/useCases";
+
 export default function sitemap() {
   const stylePages = stylesWithLandingPage().map((s) => ({
     url: `https://www.qr-ai.co/styles/${s.landingPage.slug}`,
@@ -17,6 +19,7 @@ export default function sitemap() {
     { url: 'https://www.qr-ai.co/blog/qr-code-that-looks-like-art', lastModified: new Date('2026-07-14'), priority: 0.7 },
     { url: 'https://www.qr-ai.co/blog/are-artistic-qr-codes-scannable', lastModified: new Date('2026-07-15'), priority: 0.7 },
     ...stylePages,
+    ...useCases.map(({ slug }) => ({ url: canonicalUseCaseUrl(slug) })),
     { url: 'https://www.qr-ai.co/privacy',        lastModified: new Date(), priority: 0.3 },
     { url: 'https://www.qr-ai.co/terms',          lastModified: new Date(), priority: 0.3 },
   ];

@@ -1,0 +1,862 @@
+[
+  {
+    "slug": "weddings",
+    "title": "Wedding QR Code Generator for Invitations, RSVPs and Photos | QR AI",
+    "description": "Create an artistic wedding QR code for an invitation, RSVP form, registry or shared photo upload. See stationery examples and test your code before printing.",
+    "heading": [
+      "Wedding",
+      "QR codes"
+    ],
+    "intro": "Give guests a way to RSVP from the invitation or share their photos from the reception. Start with the link you already use and create QR art that fits your wedding stationery.",
+    "highlights": [
+      {
+        "icon": "FavoriteBorderOutlined",
+        "label": "Wedding websites and registries"
+      },
+      {
+        "icon": "CelebrationOutlined",
+        "label": "RSVP forms"
+      },
+      {
+        "icon": "PhotoCameraOutlined",
+        "label": "Shared wedding photos"
+      }
+    ],
+    "hero": "6a3dc4f207081d42c13e70f7",
+    "galleryTitle": "QR code examples for weddings",
+    "examples": [
+      {
+        "assetId": "6a3dc4f207081d42c13e70f7",
+        "style": "watercolor-qr-code",
+        "alt": "Watercolor QR artwork with red and yellow flowers",
+        "caption": "A floral stationery style sample",
+        "destination": "qr-ai.co"
+      },
+      {
+        "assetId": "6a4ce9fdbb83a23ff6eaaa60",
+        "style": "watercolor-qr-code",
+        "alt": "Golden vineyard painted around a QR pattern",
+        "caption": "A vineyard palette for reception stationery",
+        "destination": "qr-ai.co"
+      }
+    ],
+    "prompts": [
+      {
+        "style": "watercolor-qr-code",
+        "text": "Blush peonies and eucalyptus around a sunlit garden arch"
+      },
+      {
+        "style": "papercut-art-qr-code",
+        "text": "Layered ivory paper leaves and a soft sage floral border"
+      },
+      {
+        "style": "watercolor-qr-code",
+        "text": "Wildflower meadow with pale blue accents and warm evening light"
+      }
+    ],
+    "perfectFor": [
+      {
+        "assetId": "watercolor-wedding-stationery",
+        "title": "Invitation suites",
+        "description": "Add a code beside a short RSVP instruction or the wedding website address.",
+        "alt": "Wedding invitation with flowers on a cream table"
+      },
+      {
+        "assetId": "papercut-retail-vendors",
+        "title": "Floral reception displays",
+        "description": "Use a floral sign to help guests find your wedding website or registry.",
+        "alt": "Flower stand with a colorful QR art sign"
+      },
+      {
+        "assetId": "watercolor-menus-events",
+        "title": "Reception tables",
+        "description": "Set out a table sign so guests can find the shared photo upload.",
+        "alt": "Printed display among tables and warm reception lights"
+      }
+    ],
+    "guidance": {
+      "heading": "How to test your wedding QR code",
+      "steps": [
+        "Copy the guest-facing link to your wedding website, registry, RSVP form or photo upload page. Create a separate code when the print needs to open a different link.",
+        "Open the link in a signed-out browser. Check that a guest can submit a test RSVP or upload a photo with the permissions you intend.",
+        "Scan a sample on the actual invitation stock at final size before ordering a full run. Leave clear space around the code and print a label such as “Scan to RSVP.”"
+      ]
+    },
+    "related": [
+      {
+        "style": "watercolor-qr-code",
+        "label": "See soft floral and landscape examples in Watercolor"
+      },
+      {
+        "style": "papercut-art-qr-code",
+        "label": "Explore layered Papercut for invitation borders"
+      }
+    ],
+    "actions": {
+      "generate": {
+        "label": "Create a wedding QR code",
+        "style": "watercolor-qr-code"
+      },
+      "explore": {
+        "label": "Explore QR art",
+        "href": "/explore"
+      },
+      "heading": "Ready to design your invitation QR code?",
+      "description": "Try a floral prompt with your own wedding link."
+    },
+    "carousel": [
+      {
+        "assetId": "watercolor-wedding-stationery",
+        "title": "Wedding invitations",
+        "description": "Give guests an RSVP link they can scan from the invitation.",
+        "lead": true
+      },
+      {
+        "assetId": "papercut-retail-vendors",
+        "title": "Wedding florals",
+        "description": "Take inspiration from a flower stand for your reception signs."
+      }
+    ]
+  },
+  {
+    "slug": "music",
+    "title": "Music QR Code Generator for Spotify, Playlists and Posters | QR AI",
+    "description": "Turn a public Spotify playlist, song or album link into QR art for a gig poster, album sleeve or venue screen. Get prompt ideas and poster scan tips.",
+    "heading": [
+      "Music",
+      "QR codes"
+    ],
+    "intro": "Let someone scan the flyer and hear your set, your new single or the playlist you made for the night. Bring a public music link and design artwork that feels at home on the poster.",
+    "highlights": [
+      {
+        "icon": "MusicNoteOutlined",
+        "label": "Songs, albums and playlists"
+      },
+      {
+        "icon": "NightlifeOutlined",
+        "label": "Gig posters and venue screens"
+      },
+      {
+        "icon": "FestivalOutlined",
+        "label": "Festival lineup links"
+      }
+    ],
+    "hero": "6593ff799c02272446475248",
+    "galleryTitle": "QR code examples for music",
+    "examples": [
+      {
+        "assetId": "6593ff799c02272446475248",
+        "style": "photography-qr-code",
+        "alt": "Surreal piano scene with terraced hills and a QR pattern",
+        "caption": "A music-themed Photography style sample",
+        "destination": "www.qr-ai.co"
+      },
+      {
+        "assetId": "657c2e593be54bfd1a349404",
+        "style": "expressionism-qr-code",
+        "alt": "Expressionist samurai artwork woven through a QR pattern",
+        "caption": "An Expressionism palette for poster art",
+        "destination": "www.qr-ai.co"
+      },
+      {
+        "assetId": "657c185ec7e41120dabfeff9",
+        "style": "ukiyo-e-qr-code",
+        "alt": "Woodblock-inspired parrot and ukulele QR artwork",
+        "caption": "A ukulele-themed Ukiyo-e style sample",
+        "destination": "www.qr-ai.co"
+      }
+    ],
+    "prompts": [
+      {
+        "style": "cyberpunk-qr-code",
+        "text": "Neon violet stage lights over a sunset crowd, electric blue skyline"
+      },
+      {
+        "style": "expressionism-qr-code",
+        "text": "Loose brushstrokes of a drummer under warm red lights"
+      },
+      {
+        "style": "ukiyo-e-qr-code",
+        "text": "Japanese woodblock print of a night concert beside a river"
+      }
+    ],
+    "perfectFor": [
+      {
+        "assetId": "ukiyo-e-nightlife",
+        "title": "Venue screens",
+        "description": "Point people to the venue playlist or the performer’s latest release.",
+        "alt": "DJ in front of an illuminated QR art display"
+      },
+      {
+        "assetId": "expressionism-music-nightlife",
+        "title": "Gig posters",
+        "description": "Share a track or an album from printed street posters.",
+        "alt": "Colorful gig poster under neon signs"
+      },
+      {
+        "assetId": "cyberpunk-music-nightlife",
+        "title": "Concert backdrops",
+        "description": "Give the audience a link to revisit songs after the show.",
+        "alt": "Violet concert lights over a silhouetted audience"
+      }
+    ],
+    "guidance": {
+      "heading": "How to test a music QR code",
+      "steps": [
+        "Copy the public share link for your song, album, Spotify playlist or concert lineup. A QR AI code opens that link from a phone camera. Spotify Codes are a separate format scanned inside Spotify.",
+        "Scan with a second device and check what a listener sees when signed out, especially if the track has regional or account restrictions.",
+        "Test a full-size poster from the distance people will stand. Check again in venue lighting and keep the artwork clear of folds, glare and competing graphics."
+      ]
+    },
+    "related": [
+      {
+        "style": "cyberpunk-qr-code",
+        "label": "Try Cyberpunk for neon stage lighting"
+      },
+      {
+        "style": "expressionism-qr-code",
+        "label": "Explore Expressionism for bold poster colors"
+      },
+      {
+        "style": "ukiyo-e-qr-code",
+        "label": "See concert-ready palettes in Ukiyo-e"
+      }
+    ],
+    "actions": {
+      "generate": {
+        "label": "Create a music QR code",
+        "style": "cyberpunk-qr-code"
+      },
+      "explore": {
+        "label": "Explore QR art",
+        "href": "/explore"
+      },
+      "heading": "Give your next poster a soundtrack",
+      "description": "Start with your own public music link and a prompt that suits the release."
+    },
+    "carousel": [
+      {
+        "assetId": "ukiyo-e-nightlife",
+        "title": "DJ sets",
+        "description": "Send a venue crowd to the playlist from the night."
+      },
+      {
+        "assetId": "ukiyo-e-festival",
+        "title": "Festival lineups",
+        "description": "Link a festival notice to the live lineup or artist playlist."
+      },
+      {
+        "assetId": "expressionism-music-nightlife",
+        "title": "Gig posters",
+        "description": "Let someone preview the headliner before the show."
+      },
+      {
+        "assetId": "cyberpunk-music-nightlife",
+        "title": "Concert screens",
+        "description": "Give listeners a way to replay the set after the show."
+      },
+      {
+        "assetId": "illustration-events-invitations",
+        "title": "Concert announcements",
+        "description": "Pair an outdoor event announcement with the lineup link."
+      }
+    ]
+  },
+  {
+    "slug": "hospitality",
+    "title": "Hotel and Vacation Rental Guest Guide QR Code Generator | QR AI",
+    "description": "Design a guest guide QR code for a hotel welcome card or vacation rental sign. Link to check-in instructions, a property guide or a local map.",
+    "heading": [
+      "Guest guide",
+      "QR codes"
+    ],
+    "intro": "Give tired travelers one place to find check-in details, house instructions or a local map. Style a QR code around the property and put it where guests first need it.",
+    "highlights": [
+      {
+        "icon": "HotelOutlined",
+        "label": "Check-in and house guides"
+      },
+      {
+        "icon": "TravelExploreOutlined",
+        "label": "Local maps and tips"
+      },
+      {
+        "icon": "MenuBookOutlined",
+        "label": "Guest Wi-Fi information"
+      }
+    ],
+    "hero": "6a4ce6c0ff04bc3ecf346106",
+    "galleryTitle": "QR code examples for hospitality",
+    "examples": [
+      {
+        "assetId": "6a4ce6c0ff04bc3ecf346106",
+        "style": "low-poly-qr-code",
+        "alt": "Low Poly QR art with palms at a tropical resort",
+        "caption": "A resort-inspired Low Poly style sample",
+        "destination": "qr-ai.co"
+      },
+      {
+        "assetId": "6a4cea25bb83a23ff6eaaa61",
+        "style": "oil-painting-qr-code",
+        "alt": "Oil painting QR artwork with vineyard hills and sunset colors",
+        "caption": "An Oil Painting style sample for a vineyard stay",
+        "destination": "qr-ai.co"
+      }
+    ],
+    "prompts": [
+      {
+        "style": "oil-painting-qr-code",
+        "text": "Alpine lodge at golden hour, pine trees and warm glowing windows"
+      },
+      {
+        "style": "ghibli-qr-code",
+        "text": "Welcoming inn beside a quiet harbor, soft evening light"
+      },
+      {
+        "style": "low-poly-qr-code",
+        "text": "Simple geometric beach cottages and a sea-glass palette"
+      }
+    ],
+    "perfectFor": [
+      {
+        "assetId": "oilpainting-luxury-hospitality",
+        "title": "Hotel arrival cards",
+        "description": "Put the guest directory within reach at reception.",
+        "alt": "Art sign by a window in a hotel lounge"
+      },
+      {
+        "assetId": "photography-travel-property",
+        "title": "Vacation rental guides",
+        "description": "Share arrival instructions or things to do near the stay.",
+        "alt": "Travel display showing a mountain village"
+      },
+      {
+        "assetId": "ghibli-travel-nature",
+        "title": "Local maps",
+        "description": "Place a scan point where guests plan their next outing.",
+        "alt": "Illustrated map on a trail information board"
+      }
+    ],
+    "guidance": {
+      "heading": "How to test a guest guide QR code",
+      "steps": [
+        "Copy a guest-accessible URL for your welcome book, check-in instructions, local map or Wi-Fi instructions. The QR opens the page you link to. Guests join the network using the instructions there.",
+        "Open it from a guest phone over mobile data without the host account. Keep door codes and other sensitive details inside an appropriately restricted guest resource.",
+        "Scan the printed sign from the arrival desk or doorway. Add a clear label such as “Open the guest guide” so travelers know what they’ll get."
+      ]
+    },
+    "related": [
+      {
+        "style": "oil-painting-qr-code",
+        "label": "Explore Oil Painting for lodge and vineyard stays"
+      },
+      {
+        "style": "ghibli-qr-code",
+        "label": "See warm welcome scenes in Whimsical Anime"
+      },
+      {
+        "style": "low-poly-qr-code",
+        "label": "Try Low Poly for a coastal or mountain rental"
+      }
+    ],
+    "actions": {
+      "generate": {
+        "label": "Create a guest guide QR code",
+        "style": "oil-painting-qr-code"
+      },
+      "explore": {
+        "label": "Explore QR art",
+        "href": "/explore"
+      },
+      "heading": "Make your welcome guide easier to find",
+      "description": "Bring the link guests already use and create artwork for the arrival sign."
+    },
+    "carousel": [
+      {
+        "assetId": "photography-travel-property",
+        "title": "Local travel guides",
+        "description": "Share a map or day-trip guide with arriving guests."
+      },
+      {
+        "assetId": "oilpainting-luxury-hospitality",
+        "title": "Hotel welcome cards",
+        "description": "Open the guest directory from a lobby display."
+      },
+      {
+        "assetId": "watercolor-real-estate-property",
+        "title": "Rental welcome signs",
+        "description": "Give guests a link to arrival or house instructions."
+      },
+      {
+        "assetId": "ghibli-travel-nature",
+        "title": "Outdoor guest maps",
+        "description": "Share directions to nearby walks and viewpoints."
+      },
+      {
+        "assetId": "ghibli-publishing-media",
+        "title": "Local reading guides",
+        "description": "Point guests to a digital guide they can take along."
+      }
+    ]
+  },
+  {
+    "slug": "restaurants",
+    "title": "Restaurant QR Code Generator for Menus, Cafés and Reviews | QR AI",
+    "description": "Create restaurant QR art for a mobile menu, hosted menu PDF or Google review link. Get table card and café sign ideas with practical scan checks.",
+    "heading": [
+      "Restaurant",
+      "QR codes"
+    ],
+    "intro": "A table card can carry your restaurant’s colors and still get diners straight to the menu. Use your existing mobile menu, hosted PDF or review link for a code that belongs in the room.",
+    "highlights": [
+      {
+        "icon": "RestaurantOutlined",
+        "label": "Menus and daily specials"
+      },
+      {
+        "icon": "LocalCafeOutlined",
+        "label": "Table and counter signs"
+      },
+      {
+        "icon": "ShareOutlined",
+        "label": "Google review links"
+      }
+    ],
+    "hero": "6a4cec90bb83a23ff6eaaa67",
+    "galleryTitle": "QR code examples for restaurants",
+    "examples": [
+      {
+        "assetId": "6a4cec90bb83a23ff6eaaa67",
+        "style": "ukiyo-e-qr-code",
+        "alt": "Woodblock QR art with warm lanterns in a rain-wet Tokyo alley",
+        "caption": "A lantern-lit Ukiyo-e style sample",
+        "destination": "qr-ai.co"
+      },
+      {
+        "assetId": "6a4993712164b64ac00f0754",
+        "style": "photography-qr-code",
+        "alt": "Colorful street-food scene with a QR pattern",
+        "caption": "A Photography style sample for street food",
+        "destination": "qr-ai.co"
+      }
+    ],
+    "prompts": [
+      {
+        "style": "ukiyo-e-qr-code",
+        "text": "Lanterns outside a small ramen shop at dusk, warm amber light"
+      },
+      {
+        "style": "watercolor-qr-code",
+        "text": "Hand-painted citrus slices, fresh herbs and simple blue plate patterns"
+      },
+      {
+        "style": "oil-painting-qr-code",
+        "text": "Candlelit table with wine glasses, dark wood and warm gold highlights"
+      }
+    ],
+    "perfectFor": [
+      {
+        "assetId": "ukiyo-e-restaurant",
+        "title": "Dining room menus",
+        "description": "Give diners a direct link to the menu from a table card.",
+        "alt": "Dark menu card standing on a Japanese restaurant table"
+      },
+      {
+        "assetId": "oilpainting-cafes-bistros",
+        "title": "Café specials",
+        "description": "Share the current specials at the door or counter.",
+        "alt": "Café sign beside an outdoor seating area"
+      },
+      {
+        "assetId": "watercolor-menus-events",
+        "title": "Event dining",
+        "description": "Point diners to the menu for a tasting night or reception.",
+        "alt": "Menu display set against warm restaurant lighting"
+      }
+    ],
+    "guidance": {
+      "heading": "How to test a restaurant QR code",
+      "steps": [
+        "Paste the URL of your mobile menu, a hosted PDF or a review link copied from your Google Business Profile. Give menu and review codes different labels.",
+        "Update the menu behind the same stable URL to keep existing print usable. If the link encoded in the QR changes, create a new code and replace the print.",
+        "Scan the finished material on a phone under your usual table lighting. Check that the menu opens quickly and can be read on a narrow screen."
+      ]
+    },
+    "related": [
+      {
+        "style": "ukiyo-e-qr-code",
+        "label": "Explore Ukiyo-e for ramen shops and Japanese menus"
+      },
+      {
+        "style": "watercolor-qr-code",
+        "label": "See Watercolor examples for seasonal menus"
+      },
+      {
+        "style": "oil-painting-qr-code",
+        "label": "Explore warm restaurant palettes in Oil Painting"
+      }
+    ],
+    "actions": {
+      "generate": {
+        "label": "Create a restaurant QR code",
+        "style": "ukiyo-e-qr-code"
+      },
+      "explore": {
+        "label": "Explore QR art",
+        "href": "/explore"
+      },
+      "heading": "Put your current menu within reach",
+      "description": "Use a link diners can already open and a prompt that matches your venue."
+    },
+    "carousel": [
+      {
+        "assetId": "ukiyo-e-restaurant",
+        "title": "Japanese restaurant menus",
+        "description": "Link a table card to a mobile menu."
+      },
+      {
+        "assetId": "lowpoly-outdoor-advertising",
+        "title": "Food truck specials",
+        "description": "Share a drinks or food menu from an outdoor display.",
+        "photoId": "lowpoly-food-beverage"
+      },
+      {
+        "assetId": "lowpoly-food-beverage",
+        "title": "Street food menus",
+        "description": "Give the line a way to browse the menu before ordering."
+      },
+      {
+        "assetId": "photography-food-beverage",
+        "title": "Counter menus",
+        "description": "Make ordering easier with a mobile menu at the counter."
+      },
+      {
+        "assetId": "ink-premium-hospitality",
+        "title": "Wine lists",
+        "description": "Open the current wine list from a printed menu."
+      },
+      {
+        "assetId": "oilpainting-wine-gourmet",
+        "title": "Pairing menus",
+        "description": "Share a tasting menu from a wine and food display."
+      },
+      {
+        "assetId": "oilpainting-cafes-bistros",
+        "title": "Café and bistro menus",
+        "description": "Let passersby see the current food and drinks."
+      },
+      {
+        "assetId": "watercolor-menus-events",
+        "title": "Menus for special events",
+        "description": "Link diners to the evening’s menu or pairings."
+      }
+    ]
+  },
+  {
+    "slug": "personal-branding",
+    "title": "QR Code Generator for Business Cards, Portfolios and Profiles | QR AI",
+    "description": "Create a QR code for a business card, design portfolio, creator profile or LinkedIn link. See print examples and test at business-card size.",
+    "heading": [
+      "Personal branding",
+      "QR codes"
+    ],
+    "intro": "Give someone a clear next step after you hand them a business card or they see your work in person. Link to a portfolio, public profile or contact page and make the code part of your visual identity.",
+    "highlights": [
+      {
+        "icon": "DesignServicesOutlined",
+        "label": "Business cards and portfolios"
+      },
+      {
+        "icon": "DrawOutlined",
+        "label": "Creator and streamer profiles"
+      },
+      {
+        "icon": "ShareOutlined",
+        "label": "Public contact pages"
+      }
+    ],
+    "hero": "6a5eade1087f112b66da5894",
+    "galleryTitle": "QR code examples for your personal brand",
+    "examples": [
+      {
+        "assetId": "6a5eade1087f112b66da5894",
+        "style": "ink-qr-code",
+        "alt": "Black and red ink phoenix surrounding a QR pattern",
+        "caption": "An Ink style sample for a bold identity",
+        "destination": "qr-ai.co"
+      },
+      {
+        "assetId": "674cb8b31008ec6ead2c9531",
+        "style": "doodle-art-qr-code",
+        "alt": "Orange and pink desert scene drawn around a QR pattern",
+        "caption": "A Doodle Art sample for an illustrated identity",
+        "destination": "www.qr-ai.co"
+      }
+    ],
+    "prompts": [
+      {
+        "style": "ink-qr-code",
+        "text": "Minimal black ink skyline with a single copper accent and open sky"
+      },
+      {
+        "style": "doodle-art-qr-code",
+        "text": "Hand-drawn icons of a camera and sketchbook with clean line work"
+      },
+      {
+        "style": "papercut-art-qr-code",
+        "text": "Layered geometric skyline with a muted teal and copper palette"
+      }
+    ],
+    "perfectFor": [
+      {
+        "assetId": "doodle-creators",
+        "title": "Creator profiles",
+        "description": "Let people at a gig or market find your public profile.",
+        "alt": "Illustrated creator sign at a busy night market"
+      },
+      {
+        "assetId": "papercut-architecture-design",
+        "title": "Design portfolios",
+        "description": "Link samples of printed work to the full portfolio.",
+        "alt": "Design proof on a desk with a layered QR print"
+      },
+      {
+        "assetId": "expressionism-creative-campaigns",
+        "title": "Business cards",
+        "description": "Put your contact page or LinkedIn profile on a card.",
+        "alt": "Printed QR artwork and stationery laid out on a studio desk"
+      }
+    ],
+    "guidance": {
+      "heading": "How to test a business card QR code",
+      "steps": [
+        "Use the public link for your LinkedIn profile, portfolio, contact page or creator bio. Scanning opens that page so people can choose how to reach you.",
+        "Open the link signed out and check what a first-time visitor can see, especially with a member-only profile.",
+        "Print at actual business-card size and scan from a few angles before sending the design to print. Keep a short label or readable address beside the code."
+      ]
+    },
+    "related": [
+      {
+        "style": "ink-qr-code",
+        "label": "Explore minimal Ink for business cards"
+      },
+      {
+        "style": "doodle-art-qr-code",
+        "label": "Try Doodle Art for an illustrated creator profile"
+      },
+      {
+        "style": "papercut-art-qr-code",
+        "label": "See Papercut examples for design portfolios"
+      }
+    ],
+    "actions": {
+      "generate": {
+        "label": "Create a personal brand QR code",
+        "style": "ink-qr-code"
+      },
+      "explore": {
+        "label": "Explore QR art",
+        "href": "/explore"
+      },
+      "heading": "Give your next introduction a clear next step",
+      "description": "Choose the page you want someone to see first and design a code for it."
+    },
+    "carousel": [
+      {
+        "assetId": "expressionism-creative-campaigns",
+        "title": "Creative portfolios",
+        "description": "Share a portfolio from a printed project sample."
+      },
+      {
+        "assetId": "expressionism-retail-fashion",
+        "title": "Fashion designer profiles",
+        "description": "Credit the designer with a link from a window display."
+      },
+      {
+        "assetId": "lowpoly-gaming-esports",
+        "title": "Streamer profiles",
+        "description": "Send people from a tournament display to a public creator profile."
+      },
+      {
+        "assetId": "doodle-education",
+        "title": "Educator portfolios",
+        "description": "Link a speaker handout to an educator’s public resource page.",
+        "photoId": "ink-editorial-design"
+      },
+      {
+        "assetId": "doodle-creators",
+        "title": "Creator profiles",
+        "description": "Help market visitors find more of your work online."
+      },
+      {
+        "assetId": "ink-editorial-design",
+        "title": "Editorial portfolios",
+        "description": "Open a designer’s folio from a printed layout."
+      },
+      {
+        "assetId": "ink-art-fashion",
+        "title": "Artist profiles",
+        "description": "Give a storefront display a path to the maker’s work."
+      },
+      {
+        "assetId": "papercut-architecture-design",
+        "title": "Architecture portfolios",
+        "description": "Link a printed presentation to more studio projects."
+      },
+      {
+        "assetId": "cyberpunk-digital-art-nfts",
+        "title": "Digital artist portfolios",
+        "description": "Open a public gallery from a digital art display."
+      },
+      {
+        "assetId": "illustration-brand-campaigns",
+        "title": "Independent artist sites",
+        "description": "Give people a way to find the artist behind a graphic.",
+        "photoId": "doodle-creators"
+      },
+      {
+        "assetId": "illustration-packaging-merch",
+        "title": "Maker contact pages",
+        "description": "Credit the maker on a printed insert.",
+        "photoId": "expressionism-creative-campaigns"
+      }
+    ]
+  },
+  {
+    "slug": "gifts",
+    "title": "Gift QR Code Generator for Video Messages and Keepsakes | QR AI",
+    "description": "Design a QR code for a birthday card, photo album or video gift. Use your existing share link and check it works for the recipient before printing.",
+    "heading": [
+      "Gift",
+      "QR codes"
+    ],
+    "intro": "A card can hold a birthday video, an album of shared memories or a note about a surprise day out. Pick a share link and wrap it in QR artwork that suits the person opening it.",
+    "highlights": [
+      {
+        "icon": "CelebrationOutlined",
+        "label": "Birthday videos"
+      },
+      {
+        "icon": "PhotoCameraOutlined",
+        "label": "Albums and anniversary notes"
+      },
+      {
+        "icon": "Inventory2Outlined",
+        "label": "Gift tags and keepsakes"
+      }
+    ],
+    "hero": "674aba419d71d46b1ca2b1b8",
+    "galleryTitle": "QR code examples for gifts",
+    "examples": [
+      {
+        "assetId": "674aba419d71d46b1ca2b1b8",
+        "style": "illustration-qr-code",
+        "alt": "Illustrated tropical plants woven around a QR pattern",
+        "caption": "A botanical Illustration sample for gift art",
+        "destination": "qr-ai.co"
+      },
+      {
+        "assetId": "6a4ce04363905bcbb0ff4df2",
+        "style": "illustration-qr-code",
+        "alt": "Illustrated cappuccino and coffee beans surrounding a QR pattern",
+        "caption": "A coffee-themed Illustration style sample",
+        "destination": "qr-ai.co"
+      }
+    ],
+    "prompts": [
+      {
+        "style": "illustration-qr-code",
+        "text": "A wrapped birthday present surrounded by tiny stars and hand-drawn wildflowers"
+      },
+      {
+        "style": "ghibli-qr-code",
+        "text": "Glowing paper lanterns over a surprise picnic under a summer sky"
+      },
+      {
+        "style": "papercut-art-qr-code",
+        "text": "Folded paper hearts in warm coral, cream and deep raspberry"
+      }
+    ],
+    "perfectFor": [
+      {
+        "assetId": "ghibli-family-events",
+        "title": "Birthday cards",
+        "description": "Link to a birthday video or a message they can replay.",
+        "alt": "Colorful illustrated birthday card with ribbons"
+      },
+      {
+        "assetId": "photography-product-advertising",
+        "title": "Gift bags",
+        "description": "Add a tag that opens an album or personal note.",
+        "alt": "Gift bag with a botanical design among paper and greenery"
+      },
+      {
+        "assetId": "doodle-apparel-merch",
+        "title": "Personalized apparel",
+        "description": "Put a link to a shared memory on a wearable gift.",
+        "alt": "Person wearing a colorful QR art T-shirt"
+      }
+    ],
+    "guidance": {
+      "heading": "How to test a gift QR code",
+      "steps": [
+        "Copy the video, shared album or message link from the service hosting it. QR AI makes the artwork and the original service hosts your content.",
+        "Check the share permissions as the recipient. Anyone who can scan the code can open a public link, so use the host’s sharing controls for private memories.",
+        "Print a sample card or tag and scan it before wrapping the gift. Keep the code flat and clear of ribbons and folds."
+      ]
+    },
+    "related": [
+      {
+        "style": "illustration-qr-code",
+        "label": "Explore Illustration for playful gift tags"
+      },
+      {
+        "style": "ghibli-qr-code",
+        "label": "See storybook palettes in Whimsical Anime"
+      },
+      {
+        "style": "papercut-art-qr-code",
+        "label": "Try Papercut for layered keepsake art"
+      }
+    ],
+    "actions": {
+      "generate": {
+        "label": "Create a gift QR code",
+        "style": "illustration-qr-code"
+      },
+      "explore": {
+        "label": "Explore QR art",
+        "href": "/explore"
+      },
+      "heading": "Make a card worth scanning",
+      "description": "Start with the link you want the recipient to open."
+    },
+    "carousel": [
+      {
+        "assetId": "photography-product-advertising",
+        "title": "Gift bags",
+        "description": "Put a photo album or a note on the tag."
+      },
+      {
+        "assetId": "doodle-apparel-merch",
+        "title": "Wearable gifts",
+        "description": "Give a custom shirt a link to a shared memory."
+      },
+      {
+        "assetId": "papercut-apparel-fashion",
+        "title": "Personalized apparel",
+        "description": "A printed gift can reveal a video message."
+      },
+      {
+        "assetId": "ghibli-family-events",
+        "title": "Birthday messages",
+        "description": "Add a video greeting to a birthday card."
+      },
+      {
+        "assetId": "cyberpunk-events-tickets",
+        "title": "Experience gifts",
+        "description": "Reveal the surprise plans with a ticket-inspired card."
+      }
+    ]
+  }
+]

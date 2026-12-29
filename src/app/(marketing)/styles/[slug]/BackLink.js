@@ -12,23 +12,23 @@ export default function BackLink() {
   return (
     <Box
       onClick={() => router.back()}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") router.back();
-      }}
+      component="button"
+      type="button"
       sx={{
         display: { xs: "none", md: "inline-flex" },
         alignItems: "center",
         gap: 0.5,
         mb: 2,
+        p: 0,
+        border: 0,
+        background: "none",
         color: "primary.main",
         cursor: "pointer",
         width: "fit-content",
       }}
     >
       <ArrowBackIcon sx={{ fontSize: 18 }} />
-      <Typography sx={{ fontSize: "0.9rem", fontWeight: 500 }}>Back</Typography>
+      <Typography component="span" sx={{ fontSize: "0.9rem", fontWeight: 500 }}>Back</Typography>
     </Box>
   );
 }

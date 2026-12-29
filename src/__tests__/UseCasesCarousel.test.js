@@ -1,28 +1,34 @@
-import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import UseCasesCarousel from '../app/(main_pages)/generate/UseCasesCarousel'
-import { stylesWithLandingPage } from '../_utils/ImageStyles'
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import UseCasesCarousel from "../app/(main_pages)/generate/UseCasesCarousel";
+import { generateCarouselCards, useCases } from "../_utils/useCases";
+import { trackCreatorEvent } from "../_utils/creatorAnalytics";
 
-jest.mock('@/_components/UseCaseModal', () => function MockUseCaseModal({ open, items, index }) {
-  return open ? <section role="dialog">{items[index].category}</section> : null
-})
+jest.mock("../_utils/creatorAnalytics", () => ({ trackCreatorEvent: jest.fn() }));
 
-test('renders one scrollable card for every published use case', () => {
-  render(<UseCasesCarousel />)
-  const cards = stylesWithLandingPage().flatMap((style) => style.landingPage.perfectFor || [])
-  expect(screen.getAllByAltText(/ QR code example$/)).toHaveLength(cards.length)
-  expect(screen.getByRole('button', { name: 'Previous' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument()
-})
+test("renders 36 descriptive links to the six use-case pages", () => {
+  render(<UseCasesCarousel />);
+  const links = screen.getAllByRole("link");
+  const cards = generateCarouselCards();
+  expect(links).toHaveLength(36);
+  expect(new Set(cards.map(({ assetId }) => assetId)).size).toBe(links.length);
+  expect(new Set(links.map((link) => link.getAttribute("href")))).toEqual(
+    new Set(useCases.map(({ slug }) => `/use-cases/${slug}`)),
+  );
+  links.forEach((link, index) => {
+    expect(link).toHaveAccessibleName(`${cards[index].title} ${cards[index].description}`);
+    expect(link).toHaveAttribute("href", cards[index].href);
+  });
+  expect(links[0]).toHaveAccessibleName(/Wedding invitations/);
+  expect(screen.getByRole("button", { name: "Previous" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
+});
 
-test('opens the selected card and allows keyboard navigation and dismissal', () => {
-  render(<UseCasesCarousel />)
-  const images = screen.getAllByAltText(/ QR code example$/)
-  fireEvent.click(images[0])
-  const dialog = screen.getByRole('dialog')
-  expect(within(dialog).getByText(images[0].alt.replace(/ QR code example$/, ''))).toBeInTheDocument()
-  fireEvent.keyDown(window, { key: 'ArrowRight' })
-  expect(within(dialog).getByText(images[1].alt.replace(/ QR code example$/, ''))).toBeInTheDocument()
-  fireEvent.keyDown(window, { key: 'Escape' })
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-})
+test("tracks only the public use-case slug and stable placement ID on activation", () => {
+  render(<UseCasesCarousel />);
+  fireEvent.click(screen.getByRole("link", { name: /Wedding invitations/ }));
+  expect(trackCreatorEvent).toHaveBeenCalledWith("Use Case Carousel Opened", {
+    use_case: "weddings",
+    card_id: "watercolor-wedding-stationery",
+  });
+});

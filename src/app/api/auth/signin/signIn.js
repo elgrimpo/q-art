@@ -1,7 +1,7 @@
 "use client";
 import { signIn } from "next-auth/react";
-import { useEffect, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Box,
   Stack,
@@ -23,9 +23,19 @@ const ERROR_MESSAGES = {
   RequestFailed:   "Couldn't send the code. Please try again.",
 };
 
+function guestCallbackUrl(callback) {
+  try {
+    const url = new URL(callback || "/generate", window.location.origin);
+    if (url.origin === window.location.origin) return url.href;
+  } catch {
+    // Ignore a malformed callback and open the generator.
+  }
+  return "/generate";
+}
+
 export default function SignIn() {
   const searchParams = useSearchParams();
-  const router       = useRouter();
+  const guestSignInStarted = useRef(false);
   const [step,     setStep]     = useState("email");
   const [email,    setEmail]    = useState("");
   const [code,     setCode]     = useState("");
@@ -35,17 +45,19 @@ export default function SignIn() {
 
   useEffect(() => {
     const isAnonymous = searchParams.get("anonymous") === "true";
-    if (!isAnonymous) return;
+    if (!isAnonymous || guestSignInStarted.current) return;
+    guestSignInStarted.current = true;
     (async () => {
       try {
-        const result = await signIn("anonymous", { redirect: false, callbackUrl: "/generate" });
+        const callbackUrl = guestCallbackUrl(searchParams.get("callbackUrl"));
+        const result = await signIn("anonymous", { redirect: false, callbackUrl });
         if (result?.error) console.error("SignIn: Anonymous sign in failed:", result.error);
-        else if (result?.url) router.push(result.url);
+        else if (result?.url) window.location.replace(result.url);
       } catch (err) {
         console.error("SignIn: Error during anonymous sign in:", err);
       }
     })();
-  }, [searchParams, router]);
+  }, [searchParams]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
