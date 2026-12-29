@@ -316,10 +316,12 @@ async def publish(row, png):
     if current is None:
         raise LeaseLost()
     started = perf_counter()
+    attribution = (row.get("funnel_identity") or {}).get("properties", {})
     result = await images.insert_one({
         "_id": row["image_id"], **doc, "user_id": current["user_id"], "image_url": original_url,
         "watermarked_image_url": preview_url, "scannability_score": scannability,
         "generation_job_id": row["_id"],
+        **({"generation_entry_page": attribution["entry_page"]} if attribution.get("use_case") else {}),
     })
     await save(row, {"timings.image_save_ms": elapsed_ms(started)})
     if current["user_id"].startswith("guest_"):

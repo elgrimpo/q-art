@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, createContext } from "react";
 import { usePathname } from "next/navigation";
-import { creatorEntryPage, creatorPage, trackCreatorEvent } from "../_utils/creatorAnalytics";
+import { creatorEntryPage, creatorPage, creatorUseCase, trackCreatorEvent } from "../_utils/creatorAnalytics";
 import { init, track, identify, setUserId, Identify } from "@amplitude/analytics-browser";
 import { useStore } from "../store";
 import { captureLandingVariant } from "../_utils/attribution";
@@ -83,8 +83,11 @@ const AmplitudeContextProvider = ({ children }) => {
 
   useEffect(() => {
     if (!pathname) return;
+    const page = creatorPage(pathname);
+    const useCase = creatorUseCase(page);
     trackCreatorEvent("[Amplitude] Page Viewed", {
-      "[Amplitude] Page Path": creatorPage(pathname),
+      "[Amplitude] Page Path": page,
+      ...(useCase && { use_case: useCase }),
       entry_page: creatorEntryPage(),
     });
   }, [pathname]);

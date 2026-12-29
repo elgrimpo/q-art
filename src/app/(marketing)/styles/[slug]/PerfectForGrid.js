@@ -23,6 +23,7 @@ export default function PerfectForGrid({ perfectFor }) {
     category: card.title,
     description: card.description,
     image: card.imageUrl,
+    alt: card.alt,
     Icon: ICONS[card.icon],
   }));
 
@@ -45,6 +46,8 @@ export default function PerfectForGrid({ perfectFor }) {
           return (
             <Box
               key={card.title}
+              component="button"
+              type="button"
               onClick={() => setModalIndex(i)}
               sx={{
                 aspectRatio: PERFECT_FOR_RATIO,
@@ -55,12 +58,17 @@ export default function PerfectForGrid({ perfectFor }) {
                 borderColor: "divider",
                 backgroundColor: "background.paper",
                 cursor: "pointer",
+                display: "block",
+                width: "100%",
+                p: 0,
+                textAlign: "left",
+                "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 3 },
               }}
             >
               {card.imageUrl && (
                 <Image
                   src={card.imageUrl}
-                  alt={card.title}
+                  alt={card.alt || card.title}
                   fill
                   unoptimized
                   sizes="(max-width: 600px) 100vw, 33vw"
@@ -68,6 +76,7 @@ export default function PerfectForGrid({ perfectFor }) {
                 />
               )}
               <Box
+                component="span"
                 sx={{
                   position: "absolute",
                   inset: 0,
@@ -75,12 +84,12 @@ export default function PerfectForGrid({ perfectFor }) {
                     "linear-gradient(0deg, rgba(0,0,0,0.8), rgba(0,0,0,0) 30%)",
                 }}
               />
-              <Box sx={{ position: "absolute", left: 0, right: 0, bottom: 0, p: 2.5 }}>
+              <Box component="span" sx={{ position: "absolute", left: 0, right: 0, bottom: 0, p: 2.5 }}>
                 {Icon && <Icon sx={{ color: "primary.main", fontSize: 26, mb: 1 }} />}
-                <Typography sx={{ fontWeight: 600, fontSize: "1rem", mb: 0.5, color: "text.primary" }}>
+                <Typography component="span" sx={{ display: "block", fontWeight: 600, fontSize: "1rem", mb: 0.5, color: "text.primary" }}>
                   {card.title}
                 </Typography>
-                <Typography sx={{ fontSize: "0.85rem", color: "text.muted", lineHeight: 1.5 }}>
+                <Typography component="span" sx={{ display: "block", fontSize: "0.85rem", color: "text.muted", lineHeight: 1.5 }}>
                   {card.description}
                 </Typography>
               </Box>

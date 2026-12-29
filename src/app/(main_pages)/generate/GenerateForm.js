@@ -74,9 +74,7 @@ function GenerateForm() {
   // Deep-link support for the /styles/[slug] landing pages: "Generate with
   // this style" (?style=watercolor-qr-code) preselects the matching style;
   // a prompt-idea chip (?style=...&prompt=...) also prefills the prompt
-  // field without submitting. Style page slugs are keyword-rich
-  // ("watercolor-qr-code"); strip that suffix back off to match ImageStyles
-  // by title alone.
+  // field without submitting. Keep title-based aliases for older deep links.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -88,8 +86,9 @@ function GenerateForm() {
       ? styles.find(
           (s) =>
             s.id !== RANDOM_STYLE_ID &&
-            s.title.toLowerCase().replace(/\s+/g, "-") ===
-              styleParam.toLowerCase().replace(/-qr-code$/, ""),
+            (s.landingPage?.slug === styleParam.toLowerCase() ||
+              s.title.toLowerCase().replace(/\s+/g, "-") ===
+                styleParam.toLowerCase().replace(/-qr-code$/, "")),
         )
       : null;
 

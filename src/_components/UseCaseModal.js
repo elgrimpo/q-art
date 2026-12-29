@@ -108,7 +108,7 @@ export default function UseCaseModal({ open, items, index, onClose, onNext, onPr
           <Box sx={{ position: "relative", width: "100%", height: "100%" }}>
             <Image
               src={activeItem.image}
-              alt={`${activeItem.category} QR code example`}
+              alt={activeItem.alt || `${activeItem.category} QR code example`}
               fill
               unoptimized
               style={{ objectFit: "contain" }}

@@ -1,8 +1,10 @@
 """Deliver allowlisted creator funnel events from the persisted job."""
 import asyncio
+import json
 import logging
 import os
 from datetime import timezone
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -11,6 +13,9 @@ logger = logging.getLogger(__name__)
 URL = "https://api2.amplitude.com/2/httpapi"
 ENTRY_PAGES = {"/", "/generate", "/styles", "/styles/[slug]", "/images/[id]", "/mycodes",
                "/explore", "/how-it-works", "/faq", "other"}
+with (Path(__file__).resolve().parents[2] / "src/_utils/use-cases.json").open(encoding="utf-8") as file:
+    USE_CASES_BY_PAGE = {f"/use-cases/{page['slug']}": page["slug"] for page in json.load(file)}
+ENTRY_PAGES.update(USE_CASES_BY_PAGE)
 ENTRY_POINTS = {"generate", "iterate", "newVariation", "retry"}
 
 
@@ -26,6 +31,9 @@ def identity(metadata, user, request_key=None):
     except (AttributeError, TypeError, ValueError):
         return None
     entry_page = metadata.get("entry_page")
+    if not isinstance(entry_page, str) or entry_page not in ENTRY_PAGES:
+        entry_page = "other"
+    use_case = USE_CASES_BY_PAGE.get(entry_page)
     entry_point = metadata.get("entry_point")
     traffic = metadata.get("traffic_type")
     if user.get("is_admin"):
@@ -42,7 +50,8 @@ def identity(metadata, user, request_key=None):
         "device_id": device_id,
         "user_id": None if user.get("is_guest") else user["user_id"],
         "properties": {
-            "entry_page": entry_page if isinstance(entry_page, str) and entry_page in ENTRY_PAGES else "other",
+            "entry_page": entry_page,
+            **({"use_case": use_case} if use_case else {}),
             "entry_point": entry_point if isinstance(entry_point, str) and entry_point in ENTRY_POINTS else "other",
             "traffic_type": traffic if traffic in ("production", "internal", "test") else "unknown",
             **({"retry_of_job_id": retry_of} if retry_of else {}),
