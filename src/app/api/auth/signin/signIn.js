@@ -1,6 +1,6 @@
 "use client";
 import { signIn } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Box,
@@ -35,6 +35,7 @@ function guestCallbackUrl(callback) {
 
 export default function SignIn() {
   const searchParams = useSearchParams();
+  const guestSignInStarted = useRef(false);
   const [step,     setStep]     = useState("email");
   const [email,    setEmail]    = useState("");
   const [code,     setCode]     = useState("");
@@ -44,7 +45,8 @@ export default function SignIn() {
 
   useEffect(() => {
     const isAnonymous = searchParams.get("anonymous") === "true";
-    if (!isAnonymous) return;
+    if (!isAnonymous || guestSignInStarted.current) return;
+    guestSignInStarted.current = true;
     (async () => {
       try {
         const callbackUrl = guestCallbackUrl(searchParams.get("callbackUrl"));

@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -89,11 +90,12 @@ test.each([
   signIn.mockResolvedValueOnce({ ok: false, error: "Test fixture" });
   const error = jest.spyOn(console, "error").mockImplementation(() => {});
   try {
-    render(<SignIn />);
+    render(<StrictMode><SignIn /></StrictMode>);
     await waitFor(() => expect(signIn).toHaveBeenCalledWith("anonymous", {
       callbackUrl: expected,
       redirect: false,
     }));
+    expect(signIn).toHaveBeenCalledTimes(1)
   } finally {
     error.mockRestore();
   }
