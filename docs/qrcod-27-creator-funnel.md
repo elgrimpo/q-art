@@ -27,3 +27,10 @@ Use the same Amplitude project for browser and server events. The backend uses t
 Save a 24-hour, ordered acquisition funnel with Page Viewed → QR Generation Started → QR Preview Visible. Save a separate 24-hour ordered funnel from Started → Preview Visible → Unlock Image Clicked → Checkout Started → Purchase Completed → Download Image, holding job_id constant. Use Starts and Settled grouped by outcome to report job completion independently of visibility. A staged preview can paint before final save. For release windows of 7 and 28 days, report accepted, completed, failed and still-open jobs, completed divided by accepted, p50 and p95 click_to_preview_ms, successful download events and unique downloading jobs. Use the first production release date as day zero and allow still-open jobs to settle before finalizing the cohort.
 
 Amplitude has the baseline draft. Saving the production funnels and reporting on release data require the first ingestion of the new events and properties.
+
+## Local verification
+
+- Desktop Chrome and a Pixel 7 mobile profile completed generation, displayed the preview and the app score, paid through Stripe Sandbox, unlocked the image, and downloaded a 2048×2048 PNG. The fixture used local MongoDB, simulated Runware, storage and upscale responses, and captured analytics locally.
+- Mobile touch submission could not be verified. In both iPhone 13 and Pixel 7 browser emulation, the hosted Stripe Pay button stayed outside the viewport after the card fields were filled and the runner attempted to scroll it into view. Keyboard submission completed the Pixel 7 run.
+- Each verified journey captured one of each expected milestone after Amplitude insert-ID deduplication. Browser and server shared the job and device IDs. Captured payloads excluded the test prompt, QR destination, and checkout session ID.
+- Local verification passed 234 backend tests, 272 frontend tests, and frontend lint. Production ingestion and rollout are pending.
