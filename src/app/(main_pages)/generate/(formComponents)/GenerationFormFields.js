@@ -19,7 +19,7 @@ import TuneIcon from "@mui/icons-material/Tune";
 import CasinoTwoToneIcon from "@mui/icons-material/CasinoTwoTone";
 
 import promptRandomizer from "@/_utils/PromptGenerator";
-import { styles } from "@/_utils/ImageStyles";
+import { generationStyles as styles } from "@/_utils/ImageStyles";
 import { QR_SLIDER_MIN, QR_SLIDER_MAX } from "@/_utils/qrWeight";
 import StylesModal from "./StylesModal";
 

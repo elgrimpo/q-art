@@ -31,8 +31,7 @@ class RunwareError(RuntimeError):
 
 
 def _read_recipe(style):
-    path = Path(os.getenv("QART_RUNWARE_RECIPES") or DEFAULT_RECIPES)
-    with path.open("rb") as source:
+    with DEFAULT_RECIPES.open("rb") as source:
         raw = source.read(MAX_RECIPE_BYTES + 1)
     if len(raw) > MAX_RECIPE_BYTES:
         raise ValueError("Recipe file too large")
@@ -43,9 +42,7 @@ def _read_recipe(style):
         return None, None
     expected = [(item.model_name, float(item.strength)) for item in style.loras]
     mapped = [(item["source"], item["weight"]) for item in recipe["loras"]]
-    # A recipe can explicitly omit an incompatible LoRA from a legacy style.
-    omitted = [(item["source"], item["weight"]) for item in recipe.get("omitted_loras", [])]
-    if [item for item in expected if item not in omitted] != mapped or any(item not in expected for item in omitted):
+    if expected != mapped:
         return None, None
     controls = recipe["controls"]
     if set(controls) != set(CONTROL_NAMES):

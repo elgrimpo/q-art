@@ -8,7 +8,7 @@ import * as amplitude from "@amplitude/analytics-browser";
 // App imports
 import StyledIconButton from "@/_components/StyledIconButton.js";
 import { useStore } from "@/store";
-import { styles } from "@/_utils/ImageStyles";
+import { generationStyles as styles } from "@/_utils/ImageStyles";
 
 /* -------------------------------------------------------------------------- */
 /*                               COMPONENT START                              */

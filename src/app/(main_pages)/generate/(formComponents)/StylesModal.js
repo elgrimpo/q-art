@@ -8,7 +8,7 @@ import theme from "@/_styles/theme";
 
 // App imports
 import "../../../globals.css";
-import { styles } from "@/_utils/ImageStyles";
+import { generationStyles as styles } from "@/_utils/ImageStyles";
 import StylesCard from "./StylesCard";
 import { useStore } from "@/store";
 import StyledIconButton from "@/_components/StyledIconButton";

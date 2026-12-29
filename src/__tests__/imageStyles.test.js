@@ -1,4 +1,4 @@
-import { styles, selectRandomStyle, RANDOM_STYLE_ID } from '../_utils/ImageStyles'
+import { styles, generationStyles, selectRandomStyle, RANDOM_STYLE_ID } from '../_utils/ImageStyles'
 
 describe('ImageStyles frontend shape', () => {
   test('every style has id, title, and image_url only', () => {
@@ -36,6 +36,11 @@ describe('ImageStyles frontend shape', () => {
   })
 })
 
+test('keeps Illustration in the catalog and excludes it from generation', () => {
+  expect(styles.some((style) => style.title === 'Illustration')).toBe(true)
+  expect(generationStyles.some((style) => style.title === 'Illustration')).toBe(false)
+})
+
 describe('selectRandomStyle', () => {
   test('returns a style that is not the Random sentinel', () => {
     const result = selectRandomStyle()
@@ -45,6 +50,6 @@ describe('selectRandomStyle', () => {
 
   test('always picks from the styles array', () => {
     const result = selectRandomStyle()
-    expect(styles).toContainEqual(result)
+    expect(generationStyles).toContainEqual(result)
   })
 })

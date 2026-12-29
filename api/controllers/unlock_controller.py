@@ -33,8 +33,7 @@ s3_session = aioboto3.Session()
 S3_BUCKET = "qrartimages"
 
 # Images are generated at 768px (see api/utils/utils.py). On unlock we upscale
-# to ~2048px via fal.ai's ESRGAN endpoint (Novita retired its upscale API on
-# Jul 22, 2026). `scale` accepts any float in [1, 8]; 2048/768 ≈ 2.667.
+# to ~2048px via fal.ai's ESRGAN endpoint. The scale is approximately 2.667.
 # RealESRGAN_x4plus is the general-purpose (non-anime) model.
 UPSCALE_ENDPOINT = "fal-ai/esrgan"
 GENERATION_SIZE = 768

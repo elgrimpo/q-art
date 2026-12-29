@@ -45,7 +45,7 @@ jest.mock('@/_utils/qrWeight', () => ({
 
 jest.mock('@/_utils/ImageStyles', () => ({
   RANDOM_STYLE_ID: 'random',
-  styles: [
+  generationStyles: [
     { id: 'random', title: 'Random', image_url: '' },
     { id: 'style-2', title: 'Photorealistic', image_url: '' },
   ],

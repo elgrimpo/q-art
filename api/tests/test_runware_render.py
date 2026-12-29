@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from PIL import Image
 import pytest
 
+from api.controllers import runware_render
 from api.controllers.runware_render import (
     CONTROL_NAMES,
     RunwareError,
@@ -60,7 +61,7 @@ def test_requires_pinned_recipe_with_exact_style_inputs(monkeypatch, tmp_path, r
     monkeypatch.setenv("RUNWARE_KEY", "test-key")
     path = tmp_path / "recipes.json"
     path.write_text(json.dumps({"styles": {"Papercut": recipe}}))
-    monkeypatch.setenv("QART_RUNWARE_RECIPES", str(path))
+    monkeypatch.setattr(runware_render, "DEFAULT_RECIPES", path)
     plan = plan_runware(style)
     assert plan["runware_recipe"] == recipe
     assert len(plan["release"]) == 64
@@ -236,8 +237,7 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
     path = tmp_path / "recipes.json"
     path.write_text(json.dumps({"styles": {"Papercut": recipe}}))
     monkeypatch.setenv("RUNWARE_KEY", "test-key")
-    monkeypatch.setenv("QART_RUNWARE_RECIPES", str(path))
-    monkeypatch.setenv("QART_PROVIDER", "fal")  # A stale setting cannot select another provider.
+    monkeypatch.setattr(runware_render, "DEFAULT_RECIPES", path)
     posts = []
     submitted = asyncio.Event()
     complete = asyncio.Event()
@@ -438,15 +438,19 @@ async def test_runware_reclaims_interrupted_jobs_without_another_render(
 
 
 def test_bundled_papercut_uses_runware_with_only_the_key(monkeypatch):
-    monkeypatch.delenv("QART_RUNWARE_RECIPES", raising=False)
     monkeypatch.setenv("RUNWARE_KEY", "test-key")
     style = SimpleNamespace(
         style_key="Papercut", version=1, is_active=True, sd_model="colorful_v31_62333.safetensors",
         loras=[SimpleNamespace(model_name="Paper_quilling_88102", strength="0.6")],
     )
     plan = plan_runware(style)
-    assert plan["runware_recipe"]["model"] == "civitai:15003@198401"
+    assert plan["runware_recipe"]["model"] == "civitai:7279@90599"
     assert plan["runware_recipe"]["steps"] == 16
+
+    style.style_key = "illustration"
+    with pytest.raises(HTTPException) as deferred:
+        plan_runware(style)
+    assert deferred.value.status_code == 422
 
 
 @pytest.mark.asyncio

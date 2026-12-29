@@ -15,7 +15,7 @@ import GeneratingLoader from "./(formComponents)/GeneratingLoader";
 import { retryGenerationSave, startGeneration } from "@/_utils/ImagesUtils";
 import { useGenerationPolling } from "@/_utils/useGenerationPolling";
 import { rememberPreviewJob } from "@/_utils/previewMetrics";
-import { selectRandomStyle, RANDOM_STYLE_ID, styles } from "@/_utils/ImageStyles";
+import { selectRandomStyle, RANDOM_STYLE_ID, generationStyles as styles } from "@/_utils/ImageStyles";
 
 function nextGenerationNumber() {
   if (typeof window === "undefined") return 1;

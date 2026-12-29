@@ -238,7 +238,9 @@ function AccentHeading({ lines, accent }) {
 }
 
 function RichStyleLayout({ style, lp, examples }) {
-  const generateHref = `/generate?style=${lp.slug}`;
+  const canGenerate = style.generationAvailable !== false;
+  const generateHref = canGenerate ? `/generate?style=${lp.slug}` : "/generate";
+  const generateLabel = canGenerate ? "Generate with this style" : "Choose a style";
   // Visible copy uses the display name (e.g. "Whimsical Anime" for the Ghibli
   // style, whose internal title stays "Ghibli" for the DB/generation
   // pipeline). The Examples fetch above still keys off the real style.title.
@@ -344,7 +346,7 @@ function RichStyleLayout({ style, lp, examples }) {
               endIcon={<ArrowOutwardOutlined />}
               sx={{ mb: 3 }}
             >
-              Generate with this style
+              {generateLabel}
             </Button>
           </Link>
 
@@ -401,7 +403,7 @@ function RichStyleLayout({ style, lp, examples }) {
           {lp.promptIdeas.map((prompt) => (
             <Link
               key={prompt}
-              href={`/generate?style=${lp.slug}&prompt=${encodeURIComponent(prompt)}`}
+              href={`${generateHref}${canGenerate ? "&" : "?"}prompt=${encodeURIComponent(prompt)}`}
               style={{ textDecoration: "none" }}
             >
               <Box
@@ -470,7 +472,7 @@ function RichStyleLayout({ style, lp, examples }) {
         >
           <Link href={generateHref} passHref>
             <Button variant="contained" size="large" endIcon={<ArrowOutwardOutlined />}>
-              Generate with this style
+              {generateLabel}
             </Button>
           </Link>
           <Link href="/explore" passHref>

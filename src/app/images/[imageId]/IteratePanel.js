@@ -15,7 +15,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useRouter } from "next/navigation";
 import GenerationFormFields from "@/app/(main_pages)/generate/(formComponents)/GenerationFormFields";
 
-import { styles, selectRandomStyle, RANDOM_STYLE_ID } from "@/_utils/ImageStyles";
+import { generationStyles as styles, selectRandomStyle, RANDOM_STYLE_ID } from "@/_utils/ImageStyles";
 import { retryGenerationSave, startGeneration } from "@/_utils/ImagesUtils";
 import { useGenerationPolling } from "@/_utils/useGenerationPolling";
 import SavingGenerationPreview from "@/_components/SavingGenerationPreview";

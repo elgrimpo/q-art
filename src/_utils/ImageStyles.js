@@ -769,6 +769,7 @@ export const styles = [
   {
     id: "6a4cfaef4021f21026e477f9",
     title: "Illustration",
+    generationAvailable: false,
     image_url:
       "https://qrartimages.s3.us-west-1.amazonaws.com/6a4bb59e2cfa329e8d58854c.png",
     landingPage: {
@@ -835,12 +836,14 @@ export const styles = [
   },
 ];
 
+export const generationStyles = styles.filter((style) => style.generationAvailable !== false);
+
 /**
  * Pick a random non-Random style. Used by GenerateForm and IteratePanel
  * when the user has selected style_id === RANDOM_STYLE_ID ("Random").
  */
 export function selectRandomStyle() {
-  const available = styles.filter((s) => s.id !== RANDOM_STYLE_ID);
+  const available = generationStyles.filter((s) => s.id !== RANDOM_STYLE_ID);
   return available[Math.floor(Math.random() * available.length)];
 }
 
