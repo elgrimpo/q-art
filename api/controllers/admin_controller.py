@@ -44,19 +44,36 @@ async def admin_download_image(image_id: str) -> StreamingResponse:
     if not image:
         raise HTTPException(status_code=404, detail="Image not found")
 
+    return await _original_download(image_id)
+
+
+async def download_unlocked_image(image_id: str, user_id: str) -> StreamingResponse:
+    try:
+        object_id = ObjectId(image_id)
+    except (InvalidId, TypeError):
+        raise HTTPException(status_code=404, detail="Image not found") from None
+    image = await images.find_one(
+        {"_id": object_id, "user_id": user_id, "unlocked": True}, projection={"_id": 1},
+    )
+    if not image:
+        raise HTTPException(status_code=404, detail="Unlocked image not found")
+    return await _original_download(str(object_id))
+
+
+async def _original_download(image_id: str) -> StreamingResponse:
     # unlock_image() overwrites the same S3 key in place (768px original -> 2048px
     # upscale), so this key always holds a valid file regardless of unlock state.
     # No need to run the paid-tier upscale just to serve an admin download (QRAI-131).
     try:
         image_bytes = await _download_from_s3(image_id)
     except Exception:
-        logger.error("Admin download failed for image %s", image_id, exc_info=True)
+        logger.error("Original download failed for image %s", image_id, exc_info=True)
         raise HTTPException(status_code=500, detail="Image download failed — please try again")
 
     return StreamingResponse(
         io.BytesIO(image_bytes),
         media_type="image/png",
-        headers={"Content-Disposition": f'attachment; filename="QR-art-{image_id}.png"'},
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": f'attachment; filename="QR-art-{image_id}.png"'},
     )
 
 

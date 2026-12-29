@@ -43,6 +43,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useStore } from "@/store";
 import { unlockImage, bookmarkImage, deleteImage } from "@/_utils/ImagesUtils";
 import * as amplitude from "@amplitude/analytics-browser";
+import { creatorImageProperties, trackCreatorEvent } from "@/_utils/creatorAnalytics";
 import { EVENTS, trackUnlockRevenue } from "@/_utils/analytics";
 
 const SCANNABILITY_LEVELS = [
@@ -154,7 +155,7 @@ export default function ImageSidebar({
       try { alreadyTracked = window.sessionStorage.getItem(abandonKey) === "1"; }
       catch { alreadyTracked = false; }
       if (!alreadyTracked) {
-        amplitude.track(EVENTS.PURCHASE_ABANDONED, { imageId: currentImage._id });
+        trackCreatorEvent(EVENTS.PURCHASE_ABANDONED, creatorImageProperties(currentImage));
         try { window.sessionStorage.setItem(abandonKey, "1"); }
         catch { /* ignore */ }
       }
@@ -167,12 +168,12 @@ export default function ImageSidebar({
     setUnlocking(true);
     unlockImage(currentImage._id, sessionId)
       .then((updatedImage) => {
-        trackUnlockRevenue(currentImage._id);
+        trackUnlockRevenue(currentImage._id, currentImage.generation_job_id);
         setCurrentImage(updatedImage);
         router.refresh();
       })
       .catch(() => {
-        amplitude.track(EVENTS.PURCHASE_FAILED, { imageId: currentImage._id, stage: "fulfillment" });
+        trackCreatorEvent(EVENTS.PURCHASE_FAILED, { ...creatorImageProperties(currentImage), stage: "fulfillment" });
         openAlert("error", "Image preparation failed — please try again or contact support.");
       })
       .finally(() => setUnlocking(false));

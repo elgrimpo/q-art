@@ -68,7 +68,7 @@ test('fires Purchase Completed + revenue when unlock resolves', async () => {
 
   await renderSidebar()
 
-  await waitFor(() => expect(mockTrackUnlockRevenue).toHaveBeenCalledWith('img1'))
+  await waitFor(() => expect(mockTrackUnlockRevenue).toHaveBeenCalledWith('img1', undefined))
 })
 
 test('fires Purchase Abandoned when returning with ?canceled=true', async () => {
@@ -77,7 +77,7 @@ test('fires Purchase Abandoned when returning with ?canceled=true', async () => 
   await renderSidebar()
 
   await waitFor(() =>
-    expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_ABANDONED, { imageId: 'img1' }),
+    expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_ABANDONED, { imageId: 'img1', traffic_type: 'test' }),
   )
   expect(mockUnlockImage).not.toHaveBeenCalled()
 })
@@ -103,7 +103,7 @@ test('fires Purchase Failed (fulfillment) when the post-payment unlock throws', 
 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, {
-      imageId: 'img1', stage: 'fulfillment',
+      imageId: 'img1', stage: 'fulfillment', traffic_type: 'test',
     }),
   )
 })

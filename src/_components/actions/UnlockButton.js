@@ -4,11 +4,24 @@ import React, { useState } from "react";
 import { Button, CircularProgress } from "@mui/material";
 import LockOpenIcon from "@mui/icons-material/LockOpen";
 import DownloadIcon from "@mui/icons-material/Download";
-import * as amplitude from "@amplitude/analytics-browser";
+import { flush } from "@amplitude/analytics-browser";
+import { creatorImageProperties, trackCreatorEvent } from "@/_utils/creatorAnalytics";
 import { useStore } from "@/store";
 import { createUnlockCheckout } from "@/_utils/paymentUtils";
 import { adminDownloadImage } from "@/_utils/ImagesUtils";
 import { EVENTS, UNLOCK_PRICE, CURRENCY } from "@/_utils/analytics";
+
+function saveDownload(blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "QR-art.png";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Give browsers time to consume the object URL after the click.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function UnlockButton({ image, isAdmin = false }) {
   const { openAlert } = useStore();
@@ -20,14 +33,7 @@ export default function UnlockButton({ image, isAdmin = false }) {
       setLoading(true);
       try {
         const blob = await adminDownloadImage(image._id);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "QR-art.png";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        saveDownload(blob);
       } catch {
         openAlert("error", "Could not download image.");
       } finally {
@@ -49,16 +55,32 @@ export default function UnlockButton({ image, isAdmin = false }) {
   }
 
   if (image?.unlocked) {
-    // Append image ID as cache-buster — S3 URL is unchanged after 2048px overwrite,
-    // so the browser needs a hint to fetch the new content.
-    const downloadUrl = `${image.image_url}?t=${image._id}`;
+    const handleDownload = async () => {
+      setLoading(true);
+      const properties = creatorImageProperties(image);
+      try {
+        const response = await fetch("/api/images/download/" + encodeURIComponent(image._id), {
+          cache: "no-store",
+        });
+        if (!response.ok || response.headers.get("content-type") !== "image/png") {
+          throw new Error("Download unavailable");
+        }
+        saveDownload(await response.blob());
+        trackCreatorEvent("Download Image", { ...properties, download_kind: "hd" });
+      } catch {
+        trackCreatorEvent("Download Image Failed", { ...properties, download_kind: "hd" });
+        openAlert("error", "Could not download image.");
+      } finally {
+        setLoading(false);
+      }
+    };
     return (
       <Button
         variant="contained"
         color="secondary"
-        startIcon={<DownloadIcon />}
-        href={downloadUrl}
-        download="QR-art.png"
+        startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <DownloadIcon />}
+        onClick={handleDownload}
+        disabled={loading}
       >
         Download HD
       </Button>
@@ -66,27 +88,29 @@ export default function UnlockButton({ image, isAdmin = false }) {
   }
 
   const handleUnlock = async () => {
+    const properties = creatorImageProperties(image);
     setLoading(true);
     try {
-      amplitude.track("Unlock Image Clicked", { imageId: image._id });
+      trackCreatorEvent("Unlock Image Clicked", properties);
       const sessionUrl = await createUnlockCheckout(image._id);
       if (sessionUrl) {
-        amplitude.track(EVENTS.CHECKOUT_STARTED, {
-          imageId: image._id,
+        trackCreatorEvent(EVENTS.CHECKOUT_STARTED, {
+          ...properties,
           price: UNLOCK_PRICE,
           currency: CURRENCY,
         });
+        flush?.();
         window.location.href = sessionUrl;
       } else {
-        amplitude.track(EVENTS.PURCHASE_FAILED, {
-          imageId: image._id,
+        trackCreatorEvent(EVENTS.PURCHASE_FAILED, {
+          ...properties,
           stage: "checkout_creation",
         });
         openAlert("error", "Could not start checkout. Please try again.");
       }
     } catch {
-      amplitude.track(EVENTS.PURCHASE_FAILED, {
-        imageId: image._id,
+      trackCreatorEvent(EVENTS.PURCHASE_FAILED, {
+        ...properties,
         stage: "checkout_creation",
       });
       openAlert("error", "Could not start checkout. Please try again.");

@@ -19,6 +19,7 @@ import { generationStyles as styles, selectRandomStyle, RANDOM_STYLE_ID } from "
 import { retryGenerationSave, startGeneration } from "@/_utils/ImagesUtils";
 import { useGenerationPolling } from "@/_utils/useGenerationPolling";
 import SavingGenerationPreview from "@/_components/SavingGenerationPreview";
+import { creatorGenerationContext, trackCreatorEvent } from "@/_utils/creatorAnalytics";
 import { rememberPreviewJob } from "@/_utils/previewMetrics";
 
 const GIF_URL =
@@ -139,13 +140,19 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
     if (submitting.current || generating) return;
     submitting.current = true;
     setPreview(null);
+    const startedAt = performance.now();
+    const requestId = crypto.randomUUID();
+    const analytics = creatorGenerationContext(entryPoint, entryPoint === "retry" ? iterateSession?.jobId : undefined);
     try {
-      const startedAt = performance.now();
-      const requestId = crypto.randomUUID();
-      const { job_id } = await startGeneration(payload, undefined, requestId);
-      rememberPreviewJob(job_id, { startedAt, requestId, styleId: payload.style_id, entryPoint });
+      const { job_id } = await startGeneration(payload, undefined, requestId, analytics);
+      rememberPreviewJob(job_id, {
+        startedAt, requestId, styleId: payload.style_id, entryPoint, entryPage: analytics.entry_page,
+      });
       setIterateSession({ imageId: image._id, generating: true, error: false, payload, trigger, jobId: job_id, percent: 0 });
     } catch (err) {
+      trackCreatorEvent("QR Generation Submission Unconfirmed", {
+        request_id: requestId, entry_page: analytics.entry_page, entry_point: entryPoint,
+      });
       if (isGenerationFailure(err)) {
         setIterateSession({ imageId: image._id, generating: false, error: true, payload, trigger });
       } else {

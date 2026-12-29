@@ -28,8 +28,8 @@ test('trackUnlockRevenue fires Purchase Completed + an Amplitude Revenue event',
   trackUnlockRevenue('img1')
 
   expect(track).toHaveBeenCalledWith('Purchase Completed', {
-    imageId: 'img1', price: UNLOCK_PRICE, currency: CURRENCY,
-  })
+    imageId: 'img1', price: UNLOCK_PRICE, currency: CURRENCY, traffic_type: 'test',
+  }, { insert_id: 'qr-purchase-img1' })
 
   const inst = Revenue.mock.results[0].value
   expect(inst.setProductId).toHaveBeenCalledWith(PRODUCT_ID)

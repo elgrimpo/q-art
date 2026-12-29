@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, createContext } from "react";
+import { usePathname } from "next/navigation";
+import { creatorEntryPage, creatorPage, trackCreatorEvent } from "../_utils/creatorAnalytics";
 import { init, track, identify, setUserId, Identify } from "@amplitude/analytics-browser";
 import { useStore } from "../store";
 import { captureLandingVariant } from "../_utils/attribution";
@@ -25,11 +27,13 @@ export const AmplitudeContext = createContext({});
 
 const AmplitudeContextProvider = ({ children }) => {
   const user = useStore((state) => state.user);
+  const pathname = usePathname();
 
   useEffect(() => {
     init(AMPLITUDE_API_KEY, {
-      defaultTracking: true,
+      defaultTracking: { pageViews: false, formInteractions: false, fileDownloads: false },
     });
+    creatorEntryPage();
     captureLandingVariant();
 
     // Browser-level internal tagging, independent of auth. Visit any page with
@@ -55,7 +59,12 @@ const AmplitudeContextProvider = ({ children }) => {
 
     setUserId(user._id);
 
-    const isInternal = INTERNAL_EMAILS.includes(user.email);
+    let isInternal = user.is_admin || INTERNAL_EMAILS.includes(user.email);
+    try {
+      isInternal = Boolean(isInternal || localStorage.getItem(INTERNAL_FLAG_KEY) === "true");
+    } catch {
+      isInternal = Boolean(isInternal);
+    }
 
     const identifyEvent = new Identify();
     identifyEvent.set("is_internal", isInternal);
@@ -71,6 +80,14 @@ const AmplitudeContextProvider = ({ children }) => {
       }
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!pathname) return;
+    trackCreatorEvent("[Amplitude] Page Viewed", {
+      "[Amplitude] Page Path": creatorPage(pathname),
+      entry_page: creatorEntryPage(),
+    });
+  }, [pathname]);
 
   const trackAmplitudeEvent = (eventName, eventProperties) => {
     track(eventName, eventProperties);

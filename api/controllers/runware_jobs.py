@@ -15,6 +15,7 @@ from PIL import Image
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from api.controllers import creator_analytics
 from api.controllers.images_controller import (
     db,
     s3_bucket_name,
@@ -62,15 +63,29 @@ async def get_preview(job_id, owner):
 
 async def retry_save(job_id, owner):
     instant = now()
-    row = await jobs.find_one_and_update(
-        {"_id": job_id, "user_id": owner, "provider": "runware", "status": "failed",
-         "recovery_action": "retry_save", "retry_save_until": {"$gt": instant},
-         "png": {"$exists": True}, "image_doc": {"$exists": True}},
-        {"$set": {"status": "queued", "stage": "upload", "attempts": 0, "updated_at": instant},
-         "$unset": {"lease_id": "", "lease_until": "", "expires_at": "",
-                    "error": "", "recovery_action": ""}},
-        projection={"status": 1}, return_document=ReturnDocument.AFTER,
-    )
+    query = {
+        "_id": job_id, "user_id": owner, "provider": "runware", "status": "failed",
+        "recovery_action": "retry_save", "retry_save_until": {"$gt": instant},
+        "png": {"$exists": True}, "image_doc": {"$exists": True},
+    }
+    existing_job = await jobs.find_one(query, projection={
+        "funnel_identity": 1, "updated_at": 1, "provider": 1, "style_key": 1, "image_id": 1,
+    })
+    row = None
+    if existing_job:
+        update = {
+            "$set": {"status": "queued", "stage": "upload", "attempts": 0, "updated_at": instant},
+            "$unset": {"lease_id": "", "lease_until": "", "expires_at": "",
+                       "error": "", "recovery_action": ""},
+        }
+        if existing_job.get("funnel_identity"):
+            update["$push"] = {"funnel_events": creator_analytics.event(
+                existing_job, "QR Generation Retried", f"save-{uuid4()}", instant, retry_kind="save",
+            )}
+        row = await jobs.find_one_and_update(
+            {**query, "updated_at": existing_job["updated_at"]}, update,
+            projection={"status": 1}, return_document=ReturnDocument.AFTER,
+        )
     if row:
         return row["status"]
     existing = await jobs.find_one(
@@ -94,7 +109,8 @@ async def transfer_guest_jobs(guest_id, user_id):
     await jobs.update_many({"user_id": guest_id}, {"$set": {"user_id": user_id}})
 
 
-async def enqueue(job_id, owner, key, plan, style, *, seed, website, prompt, negative_prompt, qr_weight):
+async def enqueue(job_id, owner, key, plan, style, *, seed, website, prompt, negative_prompt,
+                  qr_weight, funnel_identity=None):
     guide, modules = prepare_qr_guide(website)
     request = prepare_img2img_request(
         prompt, negative_prompt, style.sd_model, seed, guide, qr_weight, style.prompt,
@@ -114,16 +130,24 @@ async def enqueue(job_id, owner, key, plan, style, *, seed, website, prompt, neg
         "guidance_end": request["controlnet_units"][1]["guidance_end"],
     }
     created = now()
+    row = {
+        "_id": job_id, "user_id": owner, "request_owner": owner, "request_key": key or job_id,
+        "provider": "runware", "release": plan["release"], "provider_id": task_id,
+        "early_preview": True,
+        "style_key": style.style_key, "style_version": style.version, "image_id": ObjectId(),
+        "status": "queued", "stage": "prep", "percent": 0, "eta": None,
+        "created_at": created, "updated_at": created, "attempts": 0,
+        "task": build_task(request, task_id), "image_doc": doc, "qr_modules": modules,
+    }
+    if funnel_identity and creator_analytics.ingestion_key():
+        row["funnel_identity"] = funnel_identity
+        row["funnel_events"] = [creator_analytics.event(row, "QR Generation Started", "start", created)]
+        if "retry_of_job_id" in funnel_identity["properties"]:
+            row["funnel_events"].append(creator_analytics.event(
+                row, "QR Generation Retried", "regenerate", created, retry_kind="regenerate",
+            ))
     try:
-        await jobs.insert_one({
-            "_id": job_id, "user_id": owner, "request_owner": owner, "request_key": key or job_id,
-            "provider": "runware", "release": plan["release"], "provider_id": task_id,
-            "early_preview": True,
-            "style_key": style.style_key, "style_version": style.version, "image_id": ObjectId(),
-            "status": "queued", "stage": "prep", "percent": 0, "eta": None,
-            "created_at": created, "updated_at": created, "attempts": 0,
-            "task": build_task(request, task_id), "image_doc": doc, "qr_modules": modules,
-        })
+        await jobs.insert_one(row)
     except DuplicateKeyError:
         if await get_job(job_id) is None:
             raise
@@ -132,10 +156,12 @@ async def enqueue(job_id, owner, key, plan, style, *, seed, website, prompt, neg
 async def claim(job_id=None):
     instant = now()
     query = {
-        "provider": "runware", "status": {"$in": ACTIVE},
+        "provider": "runware",
         "$or": [
-            {"lease_until": {"$exists": False}},
-            {"lease_until": {"$lte": instant}},
+            {"status": {"$in": ACTIVE}, "$or": [
+                {"lease_until": {"$exists": False}}, {"lease_until": {"$lte": instant}},
+            ]},
+            {"status": "failed", "recovery_action": "retry_save", "retry_save_until": {"$lte": instant}},
         ],
     }
     if job_id is not None:
@@ -156,10 +182,12 @@ def lease_query(row):
             "lease_until": {"$gt": now()}}
 
 
-async def save(row, fields, *, unset=()):
+async def save(row, fields, *, unset=(), event=None):
     update = {"$set": {**fields, "updated_at": now()}}
     if unset:
         update["$unset"] = dict.fromkeys(unset, "")
+    if event:
+        update["$push"] = {"funnel_events": event}
     result = await jobs.update_one(lease_query(row), update)
     if result.matched_count != 1:
         raise LeaseLost()
@@ -173,11 +201,16 @@ async def finish(row, status, **fields):
     result = fields.get("result") or {}
     if status == "succeeded":
         fields["recovery_action"] = None
+    instant = now()
+    score = result.get("scannability_score", row.get("preview_score"))
+    event = None
+    if row.get("funnel_identity"):
+        event = creator_analytics.terminal_event(row, status, instant, score, fields.get("recovery_action"))
     await save(row, {
-        "status": status, "expires_at": now() + timedelta(hours=24),
-        "preview_score": result.get("scannability_score"), **fields,
+        "status": status, "expires_at": instant + timedelta(hours=24),
+        "preview_score": score, **fields,
     }, unset=("task", "image_doc", "png", "staged_preview", "preview_ready", "lease_id",
-              "lease_until", "retry_save_until", "saved_objects"))
+              "lease_until", "retry_save_until", "saved_objects"), event=event)
     # A metrics read failure must not change the terminal job or trigger a retry.
     try:
         projection = dict.fromkeys((
@@ -286,6 +319,7 @@ async def publish(row, png):
     result = await images.insert_one({
         "_id": row["image_id"], **doc, "user_id": current["user_id"], "image_url": original_url,
         "watermarked_image_url": preview_url, "scannability_score": scannability,
+        "generation_job_id": row["_id"],
     })
     await save(row, {"timings.image_save_ms": elapsed_ms(started)})
     if current["user_id"].startswith("guest_"):
@@ -305,6 +339,9 @@ async def run_one(job_id=None):
         # A process that died after publishing may have exhausted its lease
         # attempts. Check the reserved ID before any decision to give up.
         async with asyncio.timeout(JOB_TIMEOUT):
+            if row.get("recovery_action") == "retry_save":
+                await finish(row, "failed", error="SaveFailed", recovery_action="contact_support")
+                return True
             result = await images.find_one({"_id": row["image_id"]})
             if result is None:
                 if row["attempts"] > MAX_ATTEMPTS:
@@ -314,8 +351,8 @@ async def run_one(job_id=None):
                     if "png" in row and deadline > instant:
                         await save(row, {
                             "status": "failed", "error": "SaveFailed", "recovery_action": "retry_save",
-                            "retry_save_until": deadline, "expires_at": deadline,
-                        }, unset=("task", "lease_id", "lease_until"))
+                            "retry_save_until": deadline,
+                        }, unset=("task", "lease_id", "lease_until", "expires_at"))
                     else:
                         await finish(row, "failed", error="GenerationFailed", recovery_action="contact_support")
                     return True
@@ -343,8 +380,17 @@ async def run_one(job_id=None):
         # released. A positive delay avoids a hot loop on storage outages.
         try:
             delay = (1, 5, 20)[min(row["attempts"], 3) - 1]
-            await save(row, {"lease_until": now() + timedelta(seconds=delay),
-                             "recovery_action": "reconciling"})
+            instant = now()
+            event = None
+            if row.get("funnel_identity") and row.get("recovery_action") != "retry_save":
+                event = creator_analytics.event(
+                    row, "QR Generation Retried", f"reconcile-{row['lease_id']}", instant,
+                    retry_kind="reconcile", attempt=row["attempts"],
+                )
+            fields = {"lease_until": instant + timedelta(seconds=delay)}
+            if row.get("recovery_action") != "retry_save":
+                fields["recovery_action"] = "reconciling"
+            await save(row, fields, event=event)
         except Exception:
             logger.warning("Could not release Runware lease %s", row["_id"])
         if isinstance(exc, asyncio.CancelledError):
@@ -369,10 +415,16 @@ async def lifespan(app):
     await jobs.create_index([("request_owner", 1), ("request_key", 1)], unique=True)
     await jobs.create_index([("user_id", 1), ("request_key", 1)])
     await jobs.create_index([("status", 1), ("lease_until", 1), ("created_at", 1)])
-    worker = asyncio.create_task(reconcile())
+    api_key = creator_analytics.ingestion_key()
+    if api_key:
+        await jobs.create_index("funnel_events.insert_id", sparse=True)
+    workers = [asyncio.create_task(reconcile())]
+    if api_key:
+        workers.append(asyncio.create_task(creator_analytics.run_delivery(jobs, api_key)))
     try:
         yield
     finally:
-        worker.cancel()
+        for worker in workers:
+            worker.cancel()
         with suppress(asyncio.CancelledError):
-            await worker
+            await asyncio.gather(*workers)

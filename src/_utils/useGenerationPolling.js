@@ -46,11 +46,11 @@ export function useGenerationPolling(jobId, { onSucceeded, onFailed, onProgress,
           }
           if (progress.preview_available && !previewReported) {
             previewReported = true;
-            noteEarlyPreview(jobId, progress.provider);
+            noteEarlyPreview(jobId, progress.provider, progress.preview_score);
             callbacksRef.current.onPreview?.({ jobId, score: progress.preview_score });
           }
           if (progress.status === "failed") {
-            forgetPreviewJob(jobId);
+            if (progress.recovery_action !== "retry_save") forgetPreviewJob(jobId);
             const error = new Error(progress.error || "GenerationFailed");
             error.recoveryAction = progress.recovery_action;
             callbacksRef.current.onFailed(error);

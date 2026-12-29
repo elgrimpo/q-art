@@ -74,7 +74,7 @@ export const getImages = async (params) => {
 /*                              START GENERATION                              */
 /* -------------------------------------------------------------------------- */
 
-export const startGeneration = async (generateFormValues, user, key = crypto.randomUUID()) => {
+export const startGeneration = async (generateFormValues, user, key = crypto.randomUUID(), analytics) => {
   const token = await getBackendToken();
   // style_title is kept client-side for display/local logic (e.g. seed-reset
   // comparisons) but the backend resolves the canonical title from the DB —
@@ -82,6 +82,7 @@ export const startGeneration = async (generateFormValues, user, key = crypto.ran
   const { style_title, ...rest } = generateFormValues;
   const payload = {
     ...rest,
+    ...(analytics && { analytics }),
     qr_weight: Math.round(Number(generateFormValues.qr_weight) || 0),
   };
   const url = process.env.NEXT_PUBLIC_BACKEND_URL + "/api/generate/start";

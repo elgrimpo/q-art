@@ -57,6 +57,7 @@ class GenerateInput(BaseModel):
     negative_prompt: str = Field(default="", max_length=500)
     seed: int = Field(default=-1, ge=-1)
     qr_weight: int = Field(default=0, ge=-2, le=2)
+    analytics: Optional[Dict] = None
 
 
 class LoginCodeRequest(BaseModel):

@@ -17,7 +17,7 @@ import uuid
 import secrets
 from urllib.parse import urlsplit
 from api.controllers.runware_render import plan_runware
-from api.controllers import runware_jobs
+from api.controllers import creator_analytics, runware_jobs
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,7 +31,7 @@ from api.controllers.users_controller import get_user_info, authenticate_user
 from api.controllers.login_code_controller import request_login_code, verify_login_code
 from api.controllers.payment_controller import create_unlock_checkout_session, stripe_webhook
 from api.controllers.unlock_controller import unlock_image
-from api.controllers.admin_controller import admin_download_image, admin_get_image_info
+from api.controllers.admin_controller import admin_download_image, admin_get_image_info, download_unlocked_image
 from api.schemas.schemas import GenerateInput, User, UserAuth, LoginCodeRequest, LoginCodeVerify
 from api.utils.auth import get_current_user, require_service_token, require_admin
 
@@ -165,6 +165,7 @@ async def generate_start_endpoint(
     await runware_jobs.enqueue(
         job_id, owner, key, plan, style, seed=seed, website=website,
         prompt=prompt, negative_prompt=negative_prompt, qr_weight=qr_weight,
+        funnel_identity=creator_analytics.identity(payload.analytics, current_user, key),
     )
     return {"job_id": job_id}
 
@@ -295,6 +296,11 @@ async def unlock_endpoint(
 @app.post("/api/stripe-webhook")
 async def stripe_webhook_endpoint(request: Request, stripe_signature: str = Header(None)):
     return await stripe_webhook(request, stripe_signature)
+
+@app.get("/api/images/download/{image_id}")
+async def download_image_endpoint(image_id: str, current_user: dict = Depends(get_current_user)):
+    return await download_unlocked_image(image_id, current_user["user_id"])
+
 
 # ADMIN DOWNLOAD (full-res, no unlock required, no mutation of the target doc)
 @app.get("/api/admin/download/{image_id}")

@@ -223,6 +223,7 @@ async def test_generate_start_returns_job_id(mock_get_style, mock_plan_runware, 
     mock_enqueue.assert_awaited_once_with(
         body["job_id"], "guest_test", None, mock_plan_runware.return_value, mock_get_style.return_value,
         seed=42, website="https://example.com", prompt="a dragon", negative_prompt="ugly", qr_weight=1,
+        funnel_identity=None,
     )
 
 

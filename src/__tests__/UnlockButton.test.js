@@ -42,7 +42,7 @@ test('fires Checkout Started and redirects when a session is created', async () 
 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.CHECKOUT_STARTED, {
-      imageId: 'img1', price: UNLOCK_PRICE, currency: CURRENCY,
+      imageId: 'img1', traffic_type: 'test', price: UNLOCK_PRICE, currency: CURRENCY,
     }),
   )
   expect(window.location.href).toBe('https://stripe.test/session')
@@ -56,7 +56,7 @@ test('fires Purchase Failed (checkout_creation) when no session URL comes back',
 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, {
-      imageId: 'img1', stage: 'checkout_creation',
+      imageId: 'img1', traffic_type: 'test', stage: 'checkout_creation',
     }),
   )
 })
@@ -69,7 +69,7 @@ test('fires Purchase Failed (checkout_creation) when checkout creation throws', 
 
   await waitFor(() =>
     expect(amplitude.track).toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, {
-      imageId: 'img1', stage: 'checkout_creation',
+      imageId: 'img1', traffic_type: 'test', stage: 'checkout_creation',
     }),
   )
 })
@@ -90,11 +90,10 @@ describe('admin download branch', () => {
     expect(screen.getByRole('button', { name: /unlock hd/i })).toBeInTheDocument()
   })
 
-  test('does not render admin button when image is already unlocked (shows regular download link)', () => {
+  test('does not render admin button when image is already unlocked (shows regular download button)', () => {
     render(<UnlockButton image={{ _id: 'img1', unlocked: true }} isAdmin={true} />)
     expect(screen.queryByRole('button', { name: /download hd \(admin\)/i })).not.toBeInTheDocument()
-    // When unlocked, the component renders an <a href=...> — MUI Button with href renders as a link
-    expect(screen.getByRole('link', { name: /download hd/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^download hd$/i })).toBeInTheDocument()
   })
 
   test('calls adminDownloadImage and creates object URL on click', async () => {
@@ -109,7 +108,7 @@ describe('admin download branch', () => {
 
     await waitFor(() => expect(mockAdminDownloadImage).toHaveBeenCalledWith('img2'))
     expect(URL.createObjectURL).toHaveBeenCalledWith(fakeBlob)
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url'), { timeout: 2000 })
   })
 
   test('re-enables button after adminDownloadImage throws', async () => {
@@ -125,4 +124,26 @@ describe('admin download branch', () => {
     // The button should re-enable after error
     expect(screen.getByRole('button', { name: /download hd \(admin\)/i })).not.toBeDisabled()
   })
+})
+
+test.each([true, false])('tracks the HD download outcome after the file request (ok=%s)', async (ok) => {
+  const originalFetch = global.fetch
+  const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  global.fetch = jest.fn().mockResolvedValueOnce({
+    ok,
+    headers: new Headers({ 'content-type': 'image/png' }),
+    blob: async () => new Blob(['png']),
+  })
+  try {
+    render(<UnlockButton image={{ _id: 'img3', generation_job_id: 'job3', unlocked: true }} />)
+    await clickUnlock()
+    expect(global.fetch).toHaveBeenCalledWith('/api/images/download/img3', { cache: 'no-store' })
+    expect(amplitude.track).toHaveBeenCalledWith(ok ? 'Download Image' : 'Download Image Failed', {
+      imageId: 'img3', job_id: 'job3', download_kind: 'hd', traffic_type: 'test',
+    })
+    expect(click).toHaveBeenCalledTimes(ok ? 1 : 0)
+  } finally {
+    global.fetch = originalFetch
+    click.mockRestore()
+  }
 })

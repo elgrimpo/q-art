@@ -1,7 +1,6 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Button } from "@mui/material";
-import * as amplitude from "@amplitude/analytics-browser";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
@@ -14,6 +13,7 @@ import GenerationFormFields from "./(formComponents)/GenerationFormFields";
 import GeneratingLoader from "./(formComponents)/GeneratingLoader";
 import { retryGenerationSave, startGeneration } from "@/_utils/ImagesUtils";
 import { useGenerationPolling } from "@/_utils/useGenerationPolling";
+import { creatorGenerationContext, trackCreatorEvent } from "@/_utils/creatorAnalytics";
 import { rememberPreviewJob } from "@/_utils/previewMetrics";
 import { selectRandomStyle, RANDOM_STYLE_ID, generationStyles as styles } from "@/_utils/ImageStyles";
 
@@ -176,6 +176,9 @@ function GenerateForm() {
         setSaveError(true);
         return;
       }
+      trackCreatorEvent("QR Generation Submission Unconfirmed", {
+        request_id: requestId, entry_page: analytics.entry_page, entry_point: analytics.entry_point,
+      });
       console.error("handleGenerate: Generation error:", error);
       if (error.message === "InsufficientCredits") {
         handleInsufficientCredits();
@@ -210,11 +213,13 @@ function GenerateForm() {
     setPreview(null);
     setSaveError(false);
     setGeneratingImage(true);
+    const startedAt = performance.now();
+    const requestId = crypto.randomUUID();
+    const analytics = creatorGenerationContext("generate");
     try {
-      const startedAt = performance.now();
-      const requestId = crypto.randomUUID();
       const generationNumber = nextGenerationNumber();
-      amplitude.track("Generate Image", {
+      trackCreatorEvent("Generate Image", {
+        entry_page: analytics.entry_page,
         userId: user?.id,
         request_id: requestId,
         style_title: generateFormValues.style_title,
@@ -234,9 +239,10 @@ function GenerateForm() {
         };
       }
 
-      const { job_id } = await startGeneration(generateForm, user, requestId);
+      const { job_id } = await startGeneration(generateForm, user, requestId, analytics);
       rememberPreviewJob(job_id, {
         startedAt, requestId, styleId: generateForm.style_id, entryPoint: "generate",
+        entryPage: analytics.entry_page,
       });
       setJobId(job_id);
     } catch (error) {
