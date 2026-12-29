@@ -9,6 +9,7 @@ const useCasePaths = new Set(useCases.map(({ slug }) => `/use-cases/${slug}`));
 const utmKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
 const clickKeys = ["gclid", "dclid", "gbraid", "wbraid", "msclkid", "fbclid", "ttclid", "twclid", "li_fat_id", "rdt_cid", "epik"];
 const hostnamePattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const GOOGLE_ANDROID_APP = "com.google.android.googlequicksearchbox";
 const channels = new Set(["campaign", "organic_search", "ai_referral", "social", "other_referral", "direct", "unknown"]);
 const matchesHost = (host, sites) => sites.some(site => host === site || host.endsWith(`.${site}`));
 
@@ -40,8 +41,9 @@ export function acquisitionFromEntry(url, referrer, { navigationKnown, directCon
   if (referrer) {
     try {
       const ref = new URL(referrer);
-      if (!["http:", "https:"].includes(ref.protocol)) return unknown;
       referrerHost = ref.hostname.replace(/\.$/, "");
+      const knownSearchApp = ref.protocol === "android-app:" && referrerHost === GOOGLE_ANDROID_APP;
+      if (!knownSearchApp && !["http:", "https:"].includes(ref.protocol)) return unknown;
     } catch {
       return unknown;
     }
@@ -66,6 +68,7 @@ export function acquisitionFromEntry(url, referrer, { navigationKnown, directCon
     "copilot.microsoft.com", "poe.com", "you.com",
   ])) channel = "ai_referral";
   else if (
+    referrerHost === GOOGLE_ANDROID_APP ||
     matchesHost(referrerHost, ["bing.com", "duckduckgo.com", "search.yahoo.com", "search.brave.com", "ecosia.org", "baidu.com", "yandex.com", "yandex.ru"]) ||
     /^(?:www\.)?google\.(?:com|[a-z]{2}|(?:com|co)\.[a-z]{2})$/.test(referrerHost)
   ) channel = "organic_search";

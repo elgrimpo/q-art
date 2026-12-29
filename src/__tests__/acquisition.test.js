@@ -1,4 +1,9 @@
+/**
+ * @jest-environment-options {"url": "https://www.qr-ai.co/"}
+ */
 import { acquisitionFromEntry } from "../_utils/acquisitionRules";
+import { creatorTrafficType } from "../_utils/creatorAnalytics";
+import { useStore } from "../store";
 
 const capture = (path, referrer = "", options = {}) => acquisitionFromEntry(
   new URL(path, "https://www.qr-ai.co"), referrer, {
@@ -9,6 +14,8 @@ const capture = (path, referrer = "", options = {}) => acquisitionFromEntry(
 test.each([
   ["", "direct"],
   ["https://www.google.com.tr/search?q=private", "organic_search"],
+  ["android-app://com.google.android.googlequicksearchbox/private", "organic_search"],
+  ["android-app://app.unknown.example/private", "unknown"],
   ["https://gemini.google.com/app/private", "ai_referral"],
   ["https://old.reddit.com/r/private", "social"],
   ["https://www.aocr.org/private", "other_referral"],
@@ -38,6 +45,19 @@ test("treats missing context or malformed campaign tags as incomplete", () => {
   expect(capture("/generate", "", { directConfirmed: false }).channel).toBe("unknown");
   expect(capture("/generate?utm_source=https://private.test").channel).toBe("unknown");
   expect(capture("/generate?utm_source=test", "https://qr-ai.co/").channel).toBe("unknown");
+});
+
+test("production page views can distinguish an internal browser or staff account", () => {
+  window.history.replaceState({}, "", "/generate");
+  expect(creatorTrafficType()).toBe("production");
+  localStorage.setItem("qart_is_internal", "true");
+  expect(creatorTrafficType()).toBe("internal");
+  window.history.replaceState({}, "", "/generate?internal=0");
+  expect(creatorTrafficType()).toBe("production");
+  useStore.setState({ user: { is_admin: true } });
+  expect(creatorTrafficType()).toBe("internal");
+  useStore.setState({ user: {} });
+  localStorage.removeItem("qart_is_internal");
 });
 
 describe("consented acquisition", () => {
@@ -89,7 +109,7 @@ describe("consented acquisition", () => {
     loadDocument("/pricing", "https://www.google.com/search?q=private");
     browser.setConsent(true);
     const first = browser.acquisitionContext(1_800_000_000_000);
-    loadDocument("/generate?utm_source=internal", "http://localhost/pricing");
+    loadDocument("/generate?utm_source=internal", "https://www.qr-ai.co/pricing");
     expect(browser.acquisitionContext(1_800_000_001_000)).toEqual(first);
     loadDocument("/faq", "https://www.aocr.org/private");
     const returning = browser.acquisitionContext(1_800_000_002_000);
@@ -111,7 +131,7 @@ describe("consented acquisition", () => {
     });
     document.cookie = `qart_acquisition_entry=${encodeURIComponent(handoff)}; Path=/`;
     expect(browser.acquisitionContext()).toBeUndefined();
-    loadDocument("/generate", "http://localhost/api/auth/signin");
+    loadDocument("/generate", "https://www.qr-ai.co/api/auth/signin");
     expect(browser.acquisitionContext().properties).toMatchObject({
       first_touch_landing_path: "/", first_touch_channel: "campaign",
       session_external_domain: "www.aocr.org", session_utm_source: "newsletter",
