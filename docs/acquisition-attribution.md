@@ -2,32 +2,32 @@
 
 ## December baseline
 
-Amplitude project 603096 returned 52 unique page viewers for Dec 1–28, 2026 UTC. The Jira snapshot recorded 44 with 18 EMPTY and 17 `(none)`. The historical source counts differ on rerun, so use the rerun totals below and keep the ticket values as a separate snapshot. A combined filter deduplicated the two missing groups.
+Amplitude project 603096 reproduced the Jira baseline for Dec 1–28, 2026 UTC. The query used daily buckets and deduplicated totals across the full range. A weekly-bucket query had expanded the window to its week boundaries and returned 52 viewers.
 
-| Rerun result | Unique Amplitude users |
+| Result | Unique Amplitude users |
 | --- | ---: |
-| Page viewers | 52 |
-| `initial_referring_domain = EMPTY` | 24 |
-| `initial_referring_domain = (none)` | 18 |
-| Either missing value | 42 |
-| `(none)` who viewed `/generate` | 18 |
-| Any page view with `traffic_type` missing | 48 |
-| Any page view tagged internal | 5 |
+| Page viewers | 44 |
+| `initial_referring_domain = EMPTY` | 18 |
+| `initial_referring_domain = (none)` | 17 |
+| Either missing value | 35 |
+| `(none)` who viewed `/generate` | 17 |
+| Page viewers with `traffic_type` missing | 44 |
 
-Traffic counts overlap. Legacy page properties also showed localhost and the Heroku host with one viewer each. The production hostname identified 47 viewers with missing traffic type, and a hostname alone cannot exclude internal users. The ticket snapshot's 44 could not be reproduced using the same calendar dates and available event taxonomy.
+Legacy page properties showed 43 viewers on the production hostname and one on the Heroku hostname. The production hostname alone cannot exclude internal users.
 
-- [Unique viewers](https://app.amplitude.com/analytics/qrai/chart/new/kothai6y), [initial domains](https://app.amplitude.com/analytics/qrai/chart/new/6rx0c04l), [combined missing values](https://app.amplitude.com/analytics/qrai/chart/new/jnz1q89h)
-- [Page paths](https://app.amplitude.com/analytics/qrai/chart/new/36jrrmrb), [event referring domains](https://app.amplitude.com/analytics/qrai/chart/new/g51vp8rh), [traffic and host](https://app.amplitude.com/analytics/qrai/chart/new/2x46q8o3)
+- [Unique viewers](https://app.amplitude.com/analytics/qrai/chart/new/rs4jvwyw), [initial domains](https://app.amplitude.com/analytics/qrai/chart/new/p2qldpgi), [combined missing values](https://app.amplitude.com/analytics/qrai/chart/new/5thobasx)
+- [Page paths](https://app.amplitude.com/analytics/qrai/chart/new/orgzs2qp), [event referring domains](https://app.amplitude.com/analytics/qrai/chart/new/h5by10d7), [traffic and host](https://app.amplitude.com/analytics/qrai/chart/new/nh4n9f08)
 
 ### Earliest recorded views and recoverable evidence
 
-The **first lifetime Page Viewed** filter returned 51 of the 52 viewers whose first such event fell within the window. Its aggregate breakouts showed 23 EMPTY rows with no event referring domain. For `(none)`, 17 earliest views were recorded on `/generate` with a self-referral and one on `/generate` with `www.aocr.org`. The first-view chart showed no source, medium or campaign for either missing-value group. The unrestricted chart showed a Google event referral in `(none)` too, but the first-view chart did not show Google in that group. The Google referral is evidence of a visit somewhere in the window, so it was left out of the historic first-touch count. The aocr.org result supports one observed entry among the missing group. All **42** missing initial values remain unresolved for original acquisition, and no historic Direct classification was assigned.
+The **first lifetime Page Viewed** filter returned 43 of the 44 viewers whose first such event fell within the window. Its breakouts showed 17 EMPTY viewers with no event referring domain. For `(none)`, 16 earliest views were recorded on `/generate` with a self-referral and one on `/generate` with `www.aocr.org`. The first-view chart showed no UTM source, medium, campaign or content for either missing-value group. The unrestricted chart showed a Google event referral in `(none)` too. The first-view chart gives one observed aocr.org entry and no first-view Google evidence in that group. All **35** missing initial values remain unresolved for original acquisition.
 
-A check of SDK Page Counter = 1 covered 31 of the 52 viewers. It showed no external source for the `(none)` group and no external source for EMPTY apart from an OAuth and two nonproduction hosts. The SDK counter was absent on views for five viewers and is unsuitable for ordering across the SDK and manually recorded page views. The connector returned aggregate chart series. A raw event export with timestamps and session IDs was unavailable during this investigation, so exact earliest-per-session counts remain unverified. The legacy report below can produce them from an export without person-level output.
+Session Entries surfaced `/generate` as the most frequent recorded path with 43 entries, followed by 30 without a recorded path. Among sessions for visitors with missing initial domains, its first non-empty referring-domain series showed 30 self-referrals, 30 with no domain, one Heroku hostname, one aocr.org and one Google. The three external or nonproduction hosts were paired with `/generate`. One session had `utm_source=audit`, which suggests possible test traffic. A first non-empty property can come from later in the same session, so these results describe session evidence only. The older SDK Page Counter = 1 proxy covered 28 viewers. The remaining 16 had no page view with that counter value. A raw event export with timestamps and session IDs was unavailable. The legacy report below can order the actual earliest available view in each session from that export.
 
-- [First lifetime page view by initial domain, event domain and path](https://app.amplitude.com/analytics/qrai/chart/new/i3bq541f)
-- [First lifetime page view by campaign fields](https://app.amplitude.com/analytics/qrai/chart/new/6eycnkfh)
-- [Page Counter = 1 comparison](https://app.amplitude.com/analytics/qrai/chart/new/8spt1xdt)
+- [First lifetime page view by initial domain, event domain and path](https://app.amplitude.com/analytics/qrai/chart/new/r1ycu5xy)
+- [First lifetime page view by campaign fields](https://app.amplitude.com/analytics/qrai/chart/new/nsv47g01)
+- [Session entry paths](https://app.amplitude.com/analytics/qrai/chart/new/rsm3v3j0), [session entry paths and domains for missing initial values](https://app.amplitude.com/analytics/qrai/chart/new/caqvhl69), [session entry campaign fields](https://app.amplitude.com/analytics/qrai/chart/new/uqqyixcj), [Page Counter = 1 proxy](https://app.amplitude.com/analytics/qrai/chart/new/9opknxla)
+- [How Amplitude groups session property values](https://www.amplitude.com/docs/analytics/charts/metric-explorer/metric-explorer-analyze-sessions)
 
 ### Supported causes
 
@@ -53,7 +53,7 @@ First touch is the first observed landing under this instrumentation in the cons
 | Direct | A supported navigation reaches capture with no external domain, campaign or click tag and sufficient entry context. |
 | Unknown | The entry is incomplete or ambiguous, including a referrerless redirect without an entry snapshot, an expired internal or checkout continuation, or a missing capture field. |
 
-Traffic classification is a separate dimension. `production` covers the two QR AI production hosts. `internal` covers staff and browsers marked with `?internal=1`. Use `?internal=0` to clear the browser flag. Other hosts are `test`. Exclude events tagged internal or test and users marked `is_internal = true`; keep missing traffic types outside the production denominator.
+Traffic classification is a separate dimension. `production` covers the two QR AI production hosts. `internal` covers staff and browsers marked with `?internal=1`. Use `?internal=0` to clear the browser flag. Other hosts are `test`. Exclude events tagged internal or test and users marked `is_internal = true`. Keep missing traffic types outside the production denominator.
 
 Event properties are prefixed by `first_touch_` or `session_` and include `channel`, `status`, `landing_path`, and, when available, `external_domain`, `click_id_present` and the five allowlisted UTM fields. Paths use a public allowlist and route templates for private or unknown paths. Tags accept short letters-and-numbers slugs with hyphens or underscores. Use campaign labels and omit confidential content from UTM values. The acquisition payload contains only the fields listed above.
 
@@ -74,7 +74,7 @@ python3 scripts/acquisition_report.py --mode legacy --timezone UTC 2026-12-01 20
 
 The weekly report assigns each unique production visitor once to the first production page view of the week, independently for first-touch channel and session channel. It reports channel by landing path with distinct Direct and Unknown buckets, plus coverage as complete captures divided by tracked production visitors. Use the session report for returning-source analysis and first touch for the QRCOD-27 generation or purchase funnel. The legacy run groups the earliest available page view per viewer and per keyed session by initial domain, observed domain, sanitized path and whether legacy UTM tags were present. Give it as much preceding history as available to reduce the risk of mistaking a later visit for an entry. It reports viewers with an unkeyed page view separately.
 
-To reproduce the legacy Amplitude view, run Event Segmentation for `[Amplitude] Page Viewed`, metric Uniques, dates Dec 1–28 UTC, grouped by user property `initial_referring_domain`. Use deduped range totals. Add event `referring_domain` and `[Amplitude] Page Path` to see observed domains and paths. Add a **Historical Count = 1** event filter to reproduce the first lifetime view within the window. An event can contain source evidence without establishing original acquisition.
+To reproduce the legacy Amplitude view, run Event Segmentation for `[Amplitude] Page Viewed`, metric Uniques, interval Daily, dates Dec 1–28 UTC, grouped by user property `initial_referring_domain`. Use deduped range totals. Add event `referring_domain` and `[Amplitude] Page Path` to see observed domains and paths. Add a **Historical Count = 1** event filter to reproduce the first lifetime view within the window. An event can contain source evidence without establishing original acquisition.
 
 [Amplitude Export API](https://amplitude.com/docs/apis/analytics/export)
 
