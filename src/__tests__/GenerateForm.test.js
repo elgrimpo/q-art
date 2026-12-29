@@ -256,6 +256,35 @@ describe('GenerateForm', () => {
     await waitFor(() => {
       expect(screen.getByText('Sign in to keep going')).toBeInTheDocument()
     })
+    const requestId = mockStartGeneration.mock.calls[0][2]
+    expect(amplitude.track).toHaveBeenCalledWith(
+      'QR Generation Submission Unconfirmed', expect.objectContaining({ request_id: requestId }),
+    )
+  })
+
+  test('a failed accepted job restores the form without tracking an unconfirmed submission', async () => {
+    mockStartGeneration.mockResolvedValueOnce({ job_id: 'job-failed' })
+    mockGetGenerationProgress.mockResolvedValueOnce({
+      status: 'failed', error: 'GenerationFailed', recovery_action: 'new_variation',
+    })
+    resetStore({
+      generateFormValues: {
+        website: 'example.com', prompt: 'a dragon', style_id: 'style-2', style_title: 'Anime',
+        qr_weight: 0, negative_prompt: '', seed: -1,
+      },
+    })
+
+    render(<GenerateForm />)
+    await act(async () => {
+      fireEvent.click(getGenerateBtn())
+    })
+
+    expect(mockGetGenerationProgress).toHaveBeenCalledWith('job-failed')
+    await waitFor(() => expect(getGenerateBtn()).toBeEnabled())
+    expect(useStore.getState().alert.message).toBe('Failed to generate image. Please try again.')
+    expect(amplitude.track).not.toHaveBeenCalledWith(
+      'QR Generation Submission Unconfirmed', expect.anything(),
+    )
   })
 
   // ---- 8. Progress percent reaches the loader across multiple polls ----

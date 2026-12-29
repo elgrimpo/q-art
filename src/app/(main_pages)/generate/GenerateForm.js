@@ -176,9 +176,6 @@ function GenerateForm() {
         setSaveError(true);
         return;
       }
-      trackCreatorEvent("QR Generation Submission Unconfirmed", {
-        request_id: requestId, entry_page: analytics.entry_page, entry_point: analytics.entry_point,
-      });
       console.error("handleGenerate: Generation error:", error);
       if (error.message === "InsufficientCredits") {
         handleInsufficientCredits();
@@ -246,7 +243,10 @@ function GenerateForm() {
       });
       setJobId(job_id);
     } catch (error) {
-      console.error("handleGenerate: Generation error:", error);
+      trackCreatorEvent("QR Generation Submission Unconfirmed", {
+        request_id: requestId, entry_page: analytics.entry_page, entry_point: analytics.entry_point,
+      });
+      console.error("Generation submission could not be confirmed:", error);
       if (error.message === "InsufficientCredits") {
         handleInsufficientCredits();
       } else {
