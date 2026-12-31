@@ -30,3 +30,14 @@ test("guest sign-in returns to Generate with the style, prompt and attribution i
     redirect: true,
   }));
 });
+
+test("guest sign-in on Explore keeps the gallery open", async () => {
+  usePathname.mockReturnValue("/explore");
+  window.history.replaceState(null, "", "/explore");
+
+  render(<StoreInitializer user={signedOut}>Explore</StoreInitializer>);
+  await waitFor(() => expect(signIn).toHaveBeenCalledWith("anonymous", {
+    callbackUrl: window.location.href,
+    redirect: false,
+  }));
+});
