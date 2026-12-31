@@ -27,9 +27,9 @@ const softwareApplicationSchema = {
 export const revalidate = 3600;
 
 export const metadata = {
-  title: "AI QR Code Art Generator – Create Beautiful QR Codes | QR AI",
+  title: "AI QR Code Art Generator – Turn Links Into Art | QR AI",
   description:
-    "Transform any URL into AI-generated QR code artwork. Free to try — enter your URL, pick a style, download your art QR code. No design skills needed.",
+    "Turn your link into AI-generated QR code art. Pick an artistic style, customize your design, and preview your QR code before downloading.",
   alternates: {
     canonical: "https://www.qr-ai.co/generate",
   },
