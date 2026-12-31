@@ -9,7 +9,7 @@ Async FastAPI app. See the repo-root `codebase/CLAUDE.md` for the overall archit
 - `utils/` — pure helpers: img2img request building, watermarking, credit math, query building. See `utils/CLAUDE.md`.
 - `schemas/schemas.py` — all Pydantic models (`User`, `UserAuth`, `ImageDoc`, `ControlNet`, `PaymentHistory`, …).
 - `scripts/` — one-off maintenance/eval scripts. **Not part of the request path**; don't import app code expecting them to be wired in. (Cleanup tracked in SCRUM-47.)
-- `tests/` — pytest suite (`pytest api/tests/ -v`), runs in CI.
+- `tests/` — use `python3 -m pytest api/tests -m "not e2e"` in an isolated environment. See [release checks](../docs/qrcod-54-release.md) for disposable MongoDB tests.
 
 ## Conventions & gotchas
 
@@ -19,14 +19,8 @@ Async FastAPI app. See the repo-root `codebase/CLAUDE.md` for the overall archit
 - **Mongo `_id` handling:** controllers convert `ObjectId` → `str` before returning, because Pydantic models expose `id` via `Field(alias="_id")` with a `BeforeValidator(str)` (`PyObjectId`).
 - **Env vars actually used by the backend** (note: some names differ from older docs):
   `MONGO_URL`, `SESSION_SECRET_KEY`, `RUNWARE_KEY`, `QART_HD_PROVIDER`, `S3_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `STRIPE_API_KEY`, `STRIPE_ENDPOINT_SECRET`, `FRONTEND_URL`. (Stripe + frontend-url names corrected in SCRUM-49.)
-- **S3 buckets are hardcoded** in the controllers: `qrartimages` (originals) and `qrartimageswatermarked`. Region `us-west-1` is baked into the returned URL in `images_controller.upload_image_to_s3`.
+- **S3 buckets** default to the existing production pair. Override both together in staging. Public marketing files live under `public/marketing`.
 
-## ⚠️ Security posture (important context for any change here)
+## Authentication and access
 
-The backend is **called directly from the browser** and currently has **no authentication/authorization** — `user_id`/`email` arrive as plain query params and are trusted. Before adding/altering an endpoint, know that:
-
-- There is no ownership check on delete/upscale/like (SCRUM-32).
-- `user_id` starting with `guest_` bypasses all server-side credit checks (SCRUM-38).
-- Credit check-and-deduct is not atomic (SCRUM-37).
-
-If you add an endpoint that mutates data or spends credits, assume the caller is untrusted. The auth epic is **SCRUM-27**.
+Next.js signs short-lived backend tokens. Check service or user scope in FastAPI. Resolve verified members by the unique email key and guests by the session subject. Enforce ownership and admin access on the server. Treat browser data as untrusted. See the [access matrix](../docs/qrcod-55-57-privacy.md) and [migration guide](../docs/qrcod-54-release.md).
