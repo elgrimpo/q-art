@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Box, Typography, Button } from "@mui/material";
+import StylePageLink from "@/_components/StylePageLink";
 import { styles } from "@/_utils/ImageStyles";
 import BeforeAfterSlider from "./BeforeAfterSlider";
 
@@ -37,7 +38,6 @@ const articleSchema = {
   description:
     "Learn how AI QR code generators turn ordinary QR codes into watercolor, ink, or ukiyo-e art that still scans. Step-by-step guide + troubleshooting tips.",
   datePublished: PUBLISHED,
-  dateModified: PUBLISHED,
   author: { "@type": "Organization", name: "QR AI", url: "https://www.qr-ai.co" },
   publisher: {
     "@type": "Organization",
@@ -138,6 +138,13 @@ export default function QrCodeThatLooksLikeArtPost() {
         leaving that margin unused, AI image generation tools can fill it with
         actual artwork &mdash; guided by software that knows exactly which parts
         of the pattern are essential and which parts have creative wiggle room.
+      </Typography>
+
+      <Typography component="p" sx={p}>
+        The koi illustration below is an example of an{" "}
+        <StylePageLink slug="ukiyo-e-qr-code" placement="blog_qr_art" style={{ color: "#70E195" }}>
+          ukiyo-e QR code
+        </StylePageLink>.
       </Typography>
 
       <BeforeAfterSlider
@@ -291,14 +298,14 @@ export default function QrCodeThatLooksLikeArtPost() {
                 />
               </Box>
               <Typography component="p" sx={{ mt: 0.75, textAlign: "center", fontSize: "0.8rem", color: "text.secondary" }}>
-                {s.title}
+                {s.title} QR codes
               </Typography>
             </Box>
           );
           return s.landingPage ? (
-            <Link key={s.id} href={`/styles/${s.landingPage.slug}`} style={{ textDecoration: "none" }}>
+            <StylePageLink key={s.id} slug={s.landingPage.slug} placement="blog_qr_art" style={{ textDecoration: "none" }}>
               {card}
-            </Link>
+            </StylePageLink>
           ) : (
             <Box key={s.id}>{card}</Box>
           );

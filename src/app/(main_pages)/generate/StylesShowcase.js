@@ -1,4 +1,4 @@
-import Link from "next/link";
+import StylePageLink from "@/_components/StylePageLink";
 import Image from "next/image";
 import { Box, Typography } from "@mui/material";
 import ArrowOutwardOutlined from "@mui/icons-material/ArrowOutwardOutlined";
@@ -44,9 +44,10 @@ export default function StylesShowcase() {
           const displayTitle = styleDisplayName(style);
           const { slug, tagline } = style.landingPage;
           return (
-            <Link
+            <StylePageLink
               key={slug}
-              href={`/styles/${slug}`}
+              slug={slug}
+              placement="generate_showcase"
               style={{ textDecoration: "none", color: "inherit" }}
             >
               <Box
@@ -82,7 +83,7 @@ export default function StylesShowcase() {
                         mb: 1,
                       }}
                     >
-                      {displayTitle}
+                      {displayTitle} QR codes
                     </Typography>
                     <Typography
                       sx={{ fontSize: "0.85rem", color: "text.secondary", lineHeight: 1.4 }}
@@ -107,7 +108,7 @@ export default function StylesShowcase() {
                   </Box>
                 </Box>
               </Box>
-            </Link>
+            </StylePageLink>
           );
         })}
       </Box>

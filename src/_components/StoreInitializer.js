@@ -9,10 +9,10 @@ export function StoreInitializer({ user, children }) {
     const { data: session } = useSession();
     const pathname = usePathname();
     const isExplore = pathname === "/explore";
-    // Public use-case pages stay open for first-time visitors. The sign-in
-    // page already handles the guest session when a visitor opens Generate.
-    const skipGuestRedirect = pathname?.startsWith("/use-cases/") || pathname === "/api/auth/signin";
-    
+    // Let visitors browse guides and landing pages before creating a guest session.
+    const skipGuestRedirect = pathname === "/blog" || pathname === "/api/auth/signin" ||
+        ["/blog/", "/styles/", "/use-cases/"].some((prefix) => pathname?.startsWith(prefix));
+
     useEffect(() => {
         if (user?.needsAnonymousAuth) {
             if (skipGuestRedirect) return;

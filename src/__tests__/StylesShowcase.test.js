@@ -20,7 +20,7 @@ test('renders one card per style with a landing page', () => {
 
 test('each card links to its /styles/[slug] landing page', () => {
   render(<StylesShowcase />)
-  const title = screen.getByText('Ukiyo-e')
+  const title = screen.getByText('Ukiyo-e QR codes')
   expect(title.closest('a')).toHaveAttribute('href', '/styles/ukiyo-e-qr-code')
 })
 
@@ -32,7 +32,7 @@ test('renders each style tagline', () => {
 
 test('the Ghibli card shows "Whimsical Anime", never "Ghibli"', () => {
   render(<StylesShowcase />)
-  const title = screen.getByText('Whimsical Anime')
+  const title = screen.getByText('Whimsical Anime QR codes')
   expect(title.closest('a')).toHaveAttribute('href', '/styles/ghibli-qr-code')
   expect(screen.queryByText('Ghibli')).not.toBeInTheDocument()
 })
