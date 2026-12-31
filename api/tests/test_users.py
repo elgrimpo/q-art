@@ -1,9 +1,13 @@
+import asyncio
+
 import pytest
 from bson import ObjectId
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import HTTPException
-from fastapi.responses import JSONResponse
+from api.controllers import users_controller
+from api.scripts.migrate_email_keys import migrate
+from api.utils.identity import EMAIL_INDEX
 
 from api.controllers.users_controller import (
     authenticate_user,
@@ -21,7 +25,7 @@ FAKE_USER_ID = "507f1f77bcf86cd799439011"
 FAKE_GUEST_ID = "guest_session_xyz"
 
 GOOGLE_PROVIDER = AuthProvider(provider="google", providerId="google_123")
-GITHUB_PROVIDER = AuthProvider(provider="github", providerId="github_456")
+EMAIL_PROVIDER = AuthProvider(provider="email", providerId="TEST@example.com")
 
 
 def _db_user(**overrides):
@@ -84,109 +88,85 @@ async def test_get_user_info_returns_matched_user(mock_users):
     })
     result = await get_user_info("a@b.com")
     assert result.email == "a@b.com"
-    mock_users.find_one.assert_awaited_once_with({"email": "a@b.com"})
+    mock_users.find_one.assert_awaited_once_with({"email_key": "a@b.com"})
 
 
 # ---------------------------------------------------------------------------- #
 #                            AUTHENTICATE USER                                 #
 # ---------------------------------------------------------------------------- #
 
-@patch("api.controllers.users_controller.images")
-@patch("api.controllers.users_controller.users")
-async def test_authenticate_creates_new_user(mock_users, mock_images):
-    """First-time login: a new user document is inserted without a credits field."""
-    mock_users.find_one = AsyncMock(return_value=None)
-    mock_users.insert_one = AsyncMock(return_value=MagicMock(inserted_id=ObjectId(FAKE_USER_ID)))
-    mock_images.update_many = AsyncMock()
-
-    response = await authenticate_user(_user_auth())
-
-    mock_users.insert_one.assert_called_once()
-    inserted_doc = mock_users.insert_one.call_args.args[0]
-    assert inserted_doc["email"] == "test@example.com"
-    assert "credits" not in inserted_doc
-    assert "payment_history" not in inserted_doc
-    assert isinstance(response, JSONResponse)
+@pytest.fixture
+async def accounts(local_runware_db, monkeypatch):
+    monkeypatch.setattr(users_controller, "users", local_runware_db.users)
+    monkeypatch.setattr(users_controller, "images", local_runware_db.images)
+    return local_runware_db
 
 
-@patch("api.controllers.users_controller.images")
-@patch("api.controllers.users_controller.users")
-async def test_authenticate_existing_user_same_provider_no_update(mock_users, mock_images):
-    """Returning user logging in with the same provider: auth_providers must not be modified."""
-    mock_users.find_one = AsyncMock(return_value=_db_user())
-    mock_users.update_one = AsyncMock()
-    mock_images.update_many = AsyncMock()
+async def test_concurrent_first_logins_and_guest_transfer(accounts):
+    for collection in (accounts.images, accounts.generation_jobs):
+        await collection.insert_many([{"user_id": FAKE_GUEST_ID}, {"user_id": "guest_other"}])
 
-    await authenticate_user(_user_auth(auth_providers=[GOOGLE_PROVIDER]))
+    async def sign_in(i):
+        return await authenticate_user(_user_auth(
+            email=" Test@Example.com " if i % 2 else "test@example.com",
+            auth_providers=[GOOGLE_PROVIDER if i % 2 else EMAIL_PROVIDER],
+            guest_id=FAKE_GUEST_ID,
+        ))
 
-    # update_one should NOT be called to push a new provider
-    mock_users.update_one.assert_not_called()
-
-
-@patch("api.controllers.users_controller.images")
-@patch("api.controllers.users_controller.users")
-async def test_authenticate_existing_user_new_provider_adds_it(mock_users, mock_images):
-    """Returning user logging in with a new OAuth provider: the provider is appended."""
-    mock_users.find_one = AsyncMock(return_value=_db_user())  # only has google
-    mock_users.update_one = AsyncMock()
-    mock_images.update_many = AsyncMock()
-
-    await authenticate_user(_user_auth(auth_providers=[GITHUB_PROVIDER]))
-
-    mock_users.update_one.assert_called_once()
-    push_op = mock_users.update_one.call_args.args[1]
-    assert push_op["$push"]["auth_providers"]["provider"] == "github"
+    results = await asyncio.gather(*(sign_in(i) for i in range(16)))
+    assert all(result.status_code == 200 for result in results)
+    assert await accounts.users.count_documents({}) == 1
+    user = await accounts.users.find_one({})
+    assert user["email"] == user["email_key"] == "test@example.com"
+    assert "credits" not in user and "payment_history" not in user
+    assert sorted(user["auth_providers"], key=lambda p: p["provider"]) == [
+        {"provider": "email", "providerId": user["email_key"]},
+        GOOGLE_PROVIDER.model_dump(),
+    ]
+    for collection in (accounts.images, accounts.generation_jobs):
+        assert await collection.count_documents({"user_id": str(user["_id"])}) == 1
+        assert await collection.count_documents({"user_id": "guest_other"}) == 1
 
 
-@patch("api.controllers.runware_jobs.transfer_guest_jobs", new_callable=AsyncMock)
-@patch("api.controllers.users_controller.images")
-@patch("api.controllers.users_controller.users")
-async def test_authenticate_new_user_with_guest_id_transfers_images(mock_users, mock_images, mock_transfer_jobs):
-    """On first login with a guest_id, images created as guest must be re-owned."""
-    mock_users.find_one = AsyncMock(return_value=None)
-    insert_result = MagicMock(inserted_id=ObjectId(FAKE_USER_ID))
-    mock_users.insert_one = AsyncMock(return_value=insert_result)
-    mock_images.update_many = AsyncMock()
-
-    await authenticate_user(_user_auth(guest_id=FAKE_GUEST_ID))
-
-    mock_transfer_jobs.assert_awaited_once_with(FAKE_GUEST_ID, FAKE_USER_ID)
-    mock_images.update_many.assert_called_once()
-    filter_q, update_op = mock_images.update_many.call_args.args
-    assert filter_q["user_id"] == FAKE_GUEST_ID
-    assert update_op["$set"]["user_id"] == str(insert_result.inserted_id)
-
-
-@patch("api.controllers.runware_jobs.transfer_guest_jobs", new_callable=AsyncMock)
-@patch("api.controllers.users_controller.images")
-@patch("api.controllers.users_controller.users")
-async def test_authenticate_existing_user_with_guest_id_transfers_images(mock_users, mock_images, mock_transfer_jobs):
-    """Returning user logging in after a guest session: guest images transferred to their account."""
-    existing = _db_user()
-    mock_users.find_one = AsyncMock(return_value=existing)
-    mock_users.update_one = AsyncMock()
-    mock_images.update_many = AsyncMock()
-
-    await authenticate_user(_user_auth(guest_id=FAKE_GUEST_ID))
-
-    mock_transfer_jobs.assert_awaited_once_with(FAKE_GUEST_ID, FAKE_USER_ID)
-    mock_images.update_many.assert_called_once()
-    filter_q, update_op = mock_images.update_many.call_args.args
-    assert filter_q["user_id"] == FAKE_GUEST_ID
-    assert update_op["$set"]["user_id"] == str(existing["_id"])
+async def test_migration_preserves_existing_owner_and_provider(accounts):
+    original = _db_user(email=" Test@Example.COM ")
+    await accounts.users.insert_one(original)
+    await accounts.images.insert_one({"user_id": FAKE_USER_ID, "unlocked": True})
+    await accounts.images.insert_one({"user_id": "other-member"})
+    with pytest.raises(HTTPException, match="Account migration required"):
+        await authenticate_user(_user_auth())
+    assert await migrate(accounts.users) == 1
+    assert "email_key" not in await accounts.users.find_one({})
+    assert await migrate(accounts.users, apply=True) == 1
+    assert await migrate(accounts.users, apply=True) == 0
+    assert (await accounts.users.index_information())[EMAIL_INDEX]["unique"]
+    await authenticate_user(_user_auth(guest_id="other-member"))
+    assert await accounts.users.find_one({}) == dict(original, email_key="test@example.com")
+    assert (await get_user_info("TEST@example.com")).email == original["email"]
+    assert (await accounts.images.find_one({"unlocked": True}))["user_id"] == FAKE_USER_ID
+    assert await accounts.images.find_one({"user_id": "other-member"})
 
 
-@patch("api.controllers.users_controller.images")
-@patch("api.controllers.users_controller.users")
-async def test_authenticate_ignores_invalid_guest_id(mock_users, mock_images):
-    """A guest_id that doesn't start with 'guest_' must not trigger image transfer."""
-    mock_users.find_one = AsyncMock(return_value=None)
-    mock_users.insert_one = AsyncMock(return_value=MagicMock(inserted_id=ObjectId(FAKE_USER_ID)))
-    mock_images.update_many = AsyncMock()
+async def test_migration_stops_before_writing_on_ambiguous_accounts(accounts):
+    await accounts.users.insert_many([
+        {"email": "Test@example.com"}, {"email": " test@example.com "}, {"email": None},
+    ])
+    with pytest.raises(ValueError):
+        await migrate(accounts.users, apply=True)
+    assert await accounts.users.count_documents({"email_key": {"$exists": True}}) == 0
+    assert EMAIL_INDEX not in await accounts.users.index_information()
 
-    await authenticate_user(_user_auth(guest_id="not-a-guest-id"))
 
-    mock_images.update_many.assert_not_called()
+async def test_provider_conflict_does_not_transfer_guest(accounts):
+    await authenticate_user(_user_auth())
+    await accounts.images.insert_one({"user_id": FAKE_GUEST_ID})
+    with pytest.raises(HTTPException, match="Provider conflict"):
+        await authenticate_user(_user_auth(
+            auth_providers=[AuthProvider(provider="google", providerId="different")],
+            guest_id=FAKE_GUEST_ID,
+        ))
+    assert await accounts.images.find_one({"user_id": FAKE_GUEST_ID})
+    assert (await accounts.users.find_one({}))["auth_providers"] == [GOOGLE_PROVIDER.model_dump()]
 
 
 # ---------------------------------------------------------------------------- #

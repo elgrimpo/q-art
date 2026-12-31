@@ -11,6 +11,7 @@ from bson import ObjectId
 from datetime import datetime, timezone
 
 from api.main import app
+from api.utils.identity import ensure_email_index
 from api.tests.e2e.conftest import mint_service_jwt
 
 BASE = "http://test"
@@ -117,7 +118,9 @@ async def test_auth_with_existing_user_adds_auth_provider(mongo_db):
     github_provider_id = f"github_e2e_{ts}"
 
     # Seed an existing user with google auth
+    await ensure_email_index(mongo_db.users)
     user_result = await mongo_db["users"].insert_one({
+        "email_key": test_email,
         "name": "Existing User",
         "email": test_email,
         "auth_providers": [{"provider": "google", "providerId": google_provider_id}],
@@ -175,7 +178,9 @@ async def test_auth_transfers_guest_images_to_existing_user(mongo_db):
     image_id = ObjectId()
 
     # Seed an existing user
+    await ensure_email_index(mongo_db.users)
     user_result = await mongo_db["users"].insert_one({
+        "email_key": test_email,
         "name": "Existing User",
         "email": test_email,
         "auth_providers": [{"provider": "google", "providerId": google_provider_id}],

@@ -4,6 +4,9 @@ import jwt
 from fastapi import Depends, Header, HTTPException
 import certifi
 import motor.motor_asyncio as motor
+
+from api.utils.identity import email_key
+
 SECRET = os.environ["BACKEND_JWT_SECRET"]
 ALGORITHM = "HS256"
 
@@ -47,10 +50,10 @@ async def get_current_user(authorization: str = Header(None)) -> dict:
 
     if not email:
         raise HTTPException(status_code=401, detail="Invalid token claims")
-    user = await users.find_one({"email": email})
-    if not user:
+    user = await users.find_one({"email_key": email_key(email)})
+    if not user or email_key(user["email"]) != email_key(email):
         raise HTTPException(status_code=401, detail="User not found")
-    email = user["email"]
+    email = email_key(user["email"])
     is_admin = email.lower() in _admin_emails()
     return {"user_id": str(user["_id"]), "email": email, "is_guest": False, "is_admin": is_admin}
 

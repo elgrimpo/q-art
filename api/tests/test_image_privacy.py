@@ -33,7 +33,7 @@ async def gallery(monkeypatch, local_runware_db):
     monkeypatch.setattr(admin_controller, "images", db.images)
     storage = AsyncMock(return_value=b"png")
     monkeypatch.setattr(admin_controller, "_download_from_s3", storage)
-    await db.users.insert_many([{"_id": name, "email": name + "@example.test"}
+    await db.users.insert_many([{"_id": name, "email": name + "@example.test", "email_key": name + "@example.test"}
                                 for name in ("member", "other", "admin")])
     record = {
         "user_id": "member", "prompt": "private prompt", "content": "private destination",

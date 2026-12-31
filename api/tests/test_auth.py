@@ -58,8 +58,9 @@ async def test_get_current_user_guest_uses_sub_directly():
 async def test_get_current_user_loggedin_resolves_email_to_id(mock_users):
     from bson import ObjectId
     mock_users.find_one = AsyncMock(return_value={"_id": ObjectId(FAKE_OBJECT_ID), "email": "a@b.com"})
-    token = _make_token({"sub": "a@b.com", "email": "a@b.com", "is_guest": False, "scope": "user"})
+    token = _make_token({"sub": "a@b.com", "email": " A@B.COM ", "is_guest": False, "scope": "user"})
     result = await get_current_user(authorization=f"Bearer {token}")
+    mock_users.find_one.assert_awaited_once_with({"email_key": "a@b.com"})
     assert result == {"user_id": FAKE_OBJECT_ID, "email": "a@b.com", "is_guest": False, "is_admin": False}
 
 
