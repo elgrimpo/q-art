@@ -92,15 +92,32 @@ export default function UnlockButton({ image, isAdmin = false }) {
     setLoading(true);
     try {
       trackCreatorEvent("Unlock Image Clicked", properties);
-      const sessionUrl = await createUnlockCheckout(image._id);
-      if (sessionUrl) {
+      const checkout = await createUnlockCheckout(image._id);
+      if (checkout?.state === "PaymentRecorded") {
+        // Reload the authoritative owner view, even from a stale modal.
+        window.location.href = "/images/" + encodeURIComponent(image._id);
+        return;
+      }
+      if (checkout?.state === "PaymentReview") {
+        openAlert("info", "Your payment needs review. Please contact support before trying again.");
+        return;
+      }
+      if (checkout?.state === "PaymentProcessing") {
+        openAlert("info", "Your payment is processing. Check My Codes later for your HD image.");
+        return;
+      }
+      if (checkout?.state === "CheckoutInProgress") {
+        openAlert("info", "Checkout is starting. Check your other tab or try again in a moment.");
+        return;
+      }
+      if (typeof checkout === "string" && checkout) {
         trackCreatorEvent(EVENTS.CHECKOUT_STARTED, {
           ...properties,
           price: UNLOCK_PRICE,
           currency: CURRENCY,
         });
         flush?.();
-        window.location.href = sessionUrl;
+        window.location.href = checkout;
       } else {
         trackCreatorEvent(EVENTS.PURCHASE_FAILED, {
           ...properties,

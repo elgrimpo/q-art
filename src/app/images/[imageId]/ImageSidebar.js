@@ -174,6 +174,14 @@ export default function ImageSidebar({
     setUnlockingImageId(imageId);
     try {
       const updatedImage = await unlockImage(imageId, stripeSessionId);
+      if (updatedImage?.state === "PaymentProcessing") {
+        openAlert("info", "Your payment is processing. Check My Codes later for your HD image.");
+        return;
+      }
+      if (updatedImage?.state === "PaymentReview") {
+        openAlert("info", "Your payment needs review. Please contact support before trying again.");
+        return;
+      }
       trackUnlockRevenue(imageId, currentImage.generation_job_id);
       setCurrentImage((shown) => shown?._id === imageId ? updatedImage : shown);
       router.refresh();
@@ -253,7 +261,8 @@ export default function ImageSidebar({
     handleMenuClose();
     try {
       amplitude.track("Delete Image");
-      await deleteImage(currentImage._id);
+      const result = await deleteImage(currentImage._id);
+      if (result?.blocked) return openAlert("info", result.blocked);
       openAlert("success", "Image deleted successfully");
       if (customDeleteAction) customDeleteAction();
     } catch {

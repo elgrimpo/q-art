@@ -53,7 +53,7 @@ describe('createUnlockCheckout', () => {
 
     await expect(
       createUnlockCheckout('img_123')
-    ).rejects.toThrow('Stripe unreachable')
+    ).rejects.toThrow('Checkout unavailable')
   })
 
   test('calls getBackendToken to retrieve auth token', async () => {
@@ -67,3 +67,10 @@ describe('createUnlockCheckout', () => {
     expect(getBackendToken).toHaveBeenCalled()
   })
 })
+
+test.each(['PaymentReview', 'PaymentProcessing', 'CheckoutInProgress', 'PaymentRecorded'])(
+  'checkout safely returns %s to the client', async state => {
+    axios.post.mockRejectedValueOnce({ response: { status: 409, data: { detail: state } } })
+    await expect(createUnlockCheckout('img_123')).resolves.toEqual({ state })
+  }
+)

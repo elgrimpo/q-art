@@ -230,3 +230,15 @@ describe('low-scannability warning (showActions=false)', () => {
   })
 })
 
+
+test.each(['PaymentProcessing', 'PaymentReview'])(
+  'Stripe return in %s reports neither revenue nor a failed purchase', async state => {
+    setSearch('?stripe_session_id=sess1')
+    mockUnlockImage.mockResolvedValueOnce({ state })
+    await renderSidebar()
+    expect(mockUnlockImage).toHaveBeenCalledWith('img1', 'sess1')
+    expect(mockTrackUnlockRevenue).not.toHaveBeenCalled()
+    expect(amplitude.track).not.toHaveBeenCalledWith(EVENTS.PURCHASE_FAILED, expect.anything())
+    expect(require('@/store').useStore.getState().alert.severity).toBe('info')
+  },
+)

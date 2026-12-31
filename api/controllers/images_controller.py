@@ -19,6 +19,8 @@ from datetime import datetime, timedelta
 # App imports
 from api.utils.utils import createImagesFilterQuery, prepare_doc
 from api.utils.image_storage import hd_object_key, image_buckets
+from api.controllers.checkout_sessions import refresh_checkout
+from api.controllers.unlock_orders import mark_fulfilled
 
 
 load_dotenv()
@@ -306,7 +308,7 @@ async def get_images(
 async def delete_image(id: str, user_id: str, is_admin: bool = False):
     try:
         object_id = ObjectId(id)
-        object_name = f"{id}.png"
+        object_name = f"{object_id}.png"
 
         # --------------------------- OWNERSHIP CHECK -------------------------- #
         image = await images.find_one({"_id": object_id})
@@ -315,9 +317,20 @@ async def delete_image(id: str, user_id: str, is_admin: bool = False):
         if image.get("user_id") != user_id and not is_admin:
             raise HTTPException(status_code=403, detail="Not authorized to delete this image")
 
-        # Reserve deletion against an overlapping paid export. A failed delete can retry.
+        if image.get("checkout") and await refresh_checkout(images, image):
+            raise HTTPException(409, "Checkout is still open")
+        if image.get("paid_session_id"):
+            if not image.get("unlocked"):
+                raise HTTPException(409, "HD preparation is pending")
+            # Publication may have succeeded just before a ledger outage.
+            await mark_fulfilled(images, str(object_id), image["paid_session_id"])
+
+        # Checkout and deletion race on the same document. Recheck payment
+        # and lease state here even if the preceding snapshot was clear.
         reserved = await images.find_one_and_update(
-            {"_id": object_id, "user_id": image.get("user_id"), "$or": [
+            {"_id": object_id, "user_id": image.get("user_id"),
+             "checkout": {"$exists": False}, "unlock_pending": {"$ne": True},
+             "paid_session_id": image.get("paid_session_id"), "$or": [
                 {"hd_lease_until": {"$exists": False}}, {"hd_lease_until": {"$lte": datetime.utcnow()}},
             ]},
             {"$set": {"deleting": True}},

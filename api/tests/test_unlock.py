@@ -1,4 +1,5 @@
 import pytest
+import stripe
 from unittest.mock import AsyncMock, MagicMock, patch
 from bson import ObjectId
 from fastapi import HTTPException
@@ -24,11 +25,19 @@ def _image_doc(unlocked=False, unlock_pending=False, user_id=FAKE_USER_ID):
 
 
 def _stripe_session(image_id=FAKE_IMAGE_ID, status="complete", payment_status="paid"):
-    session = MagicMock()
-    session.status = status
-    session.payment_status = payment_status
-    session.metadata = {"image_id": image_id}
-    return session
+    return stripe.checkout.Session.construct_from({
+        "id": FAKE_SESSION_ID, "mode": "payment", "status": status, "payment_status": payment_status,
+        "metadata": {"image_id": image_id}, "client_reference_id": FAKE_USER_ID,
+    }, "test")
+
+
+def _mock_order(mock_images):
+    pending = dict(_image_doc(unlock_pending=True), paid_session_id=FAKE_SESSION_ID)
+    mock_images.find_one = AsyncMock(side_effect=[_image_doc(), pending])
+    ledger = mock_images.database.unlock_orders
+    ledger.find_one_and_update = AsyncMock(return_value={"status": "pending_hd"})
+    ledger.update_one = AsyncMock()
+    return ledger
 
 
 def _mock_s3(mock_s3):
@@ -47,14 +56,14 @@ def _mock_s3(mock_s3):
 @patch("api.controllers.unlock_controller.update_image", new_callable=AsyncMock)
 @patch("api.controllers.unlock_controller._run_upscale", new_callable=AsyncMock)
 @patch("api.controllers.unlock_controller.s3_session")
-@patch("api.controllers.unlock_controller.stripe")
+@patch("api.controllers.checkout_sessions.sessions.retrieve")
 @patch("api.controllers.unlock_controller.images")
 async def test_unlock_success_via_stripe_session(
-    mock_images, mock_stripe, mock_s3, mock_run_upscale, mock_update_image
+    mock_images, mock_retrieve, mock_s3, mock_run_upscale, mock_update_image
 ):
     """Happy path: valid Stripe session → upscale → DB update → return unlocked image."""
-    mock_images.find_one = AsyncMock(return_value=_image_doc())
-    mock_stripe.checkout.Session.retrieve.return_value = _stripe_session()
+    ledger = _mock_order(mock_images)
+    mock_retrieve.return_value = _stripe_session()
     mock_s3_client = _mock_s3(mock_s3)
 
     # _run_upscale returns (bytes, width, height)
@@ -71,7 +80,8 @@ async def test_unlock_success_via_stripe_session(
     assert "image_url" not in result
     assert result["watermarked_image_url"] == f"/api/images/preview/{FAKE_IMAGE_ID}"
     assert result["width"] == 2048
-    mock_stripe.checkout.Session.retrieve.assert_called_once_with(FAKE_SESSION_ID)
+    mock_retrieve.assert_called_once_with(FAKE_SESSION_ID)
+    assert ledger.update_one.call_args.args[1]["$set"]["status"] == "fulfilled"
     mock_s3_client.put_object.assert_called_once()
     mock_update_image.assert_called_once()
     update_data = mock_update_image.call_args.args[1]
@@ -102,21 +112,21 @@ async def test_unlock_wrong_owner_raises_403(mock_images):
     assert exc_info.value.status_code == 403
 
 
-@patch("api.controllers.unlock_controller.stripe")
+@patch("api.controllers.checkout_sessions.sessions.retrieve")
 @patch("api.controllers.unlock_controller.images")
-async def test_unlock_unpaid_session_raises_402(mock_images, mock_stripe):
+async def test_unlock_unpaid_session_raises_402(mock_images, mock_retrieve):
     mock_images.find_one = AsyncMock(return_value=_image_doc())
-    mock_stripe.checkout.Session.retrieve.return_value = _stripe_session(payment_status="unpaid")
+    mock_retrieve.return_value = _stripe_session(payment_status="unpaid")
     with pytest.raises(HTTPException) as exc_info:
         await unlock_image(FAKE_IMAGE_ID, FAKE_SESSION_ID, FAKE_USER_ID)
     assert exc_info.value.status_code == 402
 
 
-@patch("api.controllers.unlock_controller.stripe")
+@patch("api.controllers.checkout_sessions.sessions.retrieve")
 @patch("api.controllers.unlock_controller.images")
-async def test_unlock_session_image_mismatch_raises_400(mock_images, mock_stripe):
+async def test_unlock_session_image_mismatch_raises_400(mock_images, mock_retrieve):
     mock_images.find_one = AsyncMock(return_value=_image_doc())
-    mock_stripe.checkout.Session.retrieve.return_value = _stripe_session(image_id="other_image_id")
+    mock_retrieve.return_value = _stripe_session(image_id="other_image_id")
     with pytest.raises(HTTPException) as exc_info:
         await unlock_image(FAKE_IMAGE_ID, FAKE_SESSION_ID, FAKE_USER_ID)
     assert exc_info.value.status_code == 400
@@ -164,14 +174,12 @@ async def test_unlock_invalid_image_id_raises_404(mock_images):
     mock_images.find_one.assert_not_called()
 
 
-@patch("api.controllers.unlock_controller.stripe")
+@patch("api.controllers.checkout_sessions.sessions.retrieve")
 @patch("api.controllers.unlock_controller.images")
-async def test_unlock_stripe_network_error_raises_502(mock_images, mock_stripe):
+async def test_unlock_stripe_network_error_raises_502(mock_images, mock_retrieve):
     """A Stripe network error during session retrieval must raise 502, not 500."""
-    import stripe as stripe_module
     mock_images.find_one = AsyncMock(return_value=_image_doc())
-    mock_stripe.checkout.Session.retrieve.side_effect = stripe_module.error.APIConnectionError("timeout")
-    mock_stripe.error.InvalidRequestError = stripe_module.error.InvalidRequestError
+    mock_retrieve.side_effect = stripe.APIConnectionError("timeout")
     with pytest.raises(HTTPException) as exc_info:
         await unlock_image(FAKE_IMAGE_ID, FAKE_SESSION_ID, FAKE_USER_ID)
     assert exc_info.value.status_code == 502
@@ -180,14 +188,14 @@ async def test_unlock_stripe_network_error_raises_502(mock_images, mock_stripe):
 @patch("api.controllers.unlock_controller.update_image", new_callable=AsyncMock)
 @patch("api.controllers.unlock_controller._run_upscale", new_callable=AsyncMock)
 @patch("api.controllers.unlock_controller.s3_session")
-@patch("api.controllers.unlock_controller.stripe")
+@patch("api.controllers.checkout_sessions.sessions.retrieve")
 @patch("api.controllers.unlock_controller.images")
 async def test_unlock_update_image_failure_raises_500(
-    mock_images, mock_stripe, mock_s3, mock_run_upscale, mock_update_image
+    mock_images, mock_retrieve, mock_s3, mock_run_upscale, mock_update_image
 ):
     """If update_image returns an error dict after successful upscale, raise 500."""
-    mock_images.find_one = AsyncMock(return_value=_image_doc())
-    mock_stripe.checkout.Session.retrieve.return_value = _stripe_session()
+    ledger = _mock_order(mock_images)
+    mock_retrieve.return_value = _stripe_session()
     _mock_s3(mock_s3)
 
     mock_images.find_one_and_update = AsyncMock(return_value=_image_doc())
@@ -198,3 +206,4 @@ async def test_unlock_update_image_failure_raises_500(
     with pytest.raises(HTTPException) as exc_info:
         await unlock_image(FAKE_IMAGE_ID, FAKE_SESSION_ID, FAKE_USER_ID)
     assert exc_info.value.status_code == 500
+    ledger.update_one.assert_not_awaited()

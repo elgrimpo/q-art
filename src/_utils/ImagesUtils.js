@@ -200,19 +200,18 @@ export const generateImage = async (generateFormValues, user) => {
 
 export const deleteImage = async (id) => {
   const token = await getBackendToken();
-  return new Promise((resolve, reject) => {
-    axios
-      .delete(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/delete/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(() => {
-        revalidateTag('images')
-        resolve(true);
-      })
-      .catch((err) => {
-        reject(err);
-      });
-  });
+  try {
+    await axios.delete(`${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/delete/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch (error) {
+    if (error.response?.status === 409) {
+      return { blocked: "Deletion is on hold until checkout expires or HD preparation finishes." };
+    }
+    throw error;
+  }
+  revalidateTag("images");
+  return true;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -298,21 +297,20 @@ export const adminDownloadImage = async (id) => {
 
 export const unlockImage = async (imageId, stripeSessionId) => {
   const token = await getBackendToken();
-  return new Promise((resolve, reject) => {
-    const params = stripeSessionId ? { stripe_session_id: stripeSessionId } : {};
-    axios
-      .post(
-        `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/unlock/${imageId}`,
-        null,
-        {
-          params,
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      )
-      .then((response) => {
-        revalidateTag("images");
-        resolve(response.data);
-      })
-      .catch((err) => reject(err));
-  });
+  const params = stripeSessionId ? { stripe_session_id: stripeSessionId } : {};
+  try {
+    const response = await axios.post(
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/unlock/${imageId}`,
+      null,
+      { params, headers: { Authorization: `Bearer ${token}` } }
+    );
+    revalidateTag("images");
+    return response.data;
+  } catch (error) {
+    const state = error.response?.data?.detail;
+    if (error.response?.status === 409 && ["PaymentProcessing", "PaymentReview"].includes(state)) {
+      return { state };
+    }
+    throw new Error("HD preparation unavailable");
+  }
 };

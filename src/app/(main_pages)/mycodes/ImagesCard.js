@@ -212,7 +212,8 @@ export default function ImageCard({
     handleMenuClose();
     try {
       amplitude.track("Delete Image");
-      await deleteImage(image._id);
+      const result = await deleteImage(image._id);
+      if (result?.blocked) return openAlert("info", result.blocked);
       openAlert("success", "Image deleted");
       if (customDeleteAction) customDeleteAction(image._id);
     } catch {

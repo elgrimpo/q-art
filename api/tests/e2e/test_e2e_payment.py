@@ -15,15 +15,19 @@ BASE = "http://test"
 
 
 def _build_checkout_event(image_id: str, user_id: str) -> dict:
-    """Build a checkout.session.completed event matching what the controller reads.
-
-    The unlock webhook reads only:
-      session["metadata"]["image_id"] -> image to mark unlock_pending
-    """
+    """Older checkouts only attached the image ID and payer reference."""
     return {
+        "object": "event",
+        "id": "evt_fixture",
         "type": "checkout.session.completed",
         "data": {
             "object": {
+                "id": "cs_test_fixture",
+                "object": "checkout.session",
+                "mode": "payment",
+                "status": "complete",
+                "amount_total": 399,
+                "currency": "usd",
                 "client_reference_id": user_id,
                 "payment_status": "paid",
                 "metadata": {"image_id": image_id},
@@ -113,6 +117,11 @@ async def test_webhook_marks_unlock_pending_and_is_idempotent(mongo_db):
         after_replay = await mongo_db["images"].find_one({"_id": image_id})
         assert after_replay["unlock_pending"] is True
         assert after_replay["unlocked"] is False
+        assert after_replay["paid_session_id"] == "cs_test_fixture"
+        assert await mongo_db.unlock_orders.count_documents({}) == 1
+        order = await mongo_db.unlock_orders.find_one({"_id": "cs_test_fixture"})
+        assert order["status"] == "pending_hd" and order["amount_total"] == 399
+        assert order["event_id"] == "evt_fixture"
 
     finally:
         await mongo_db["images"].delete_one({"_id": image_id})

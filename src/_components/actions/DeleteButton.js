@@ -21,7 +21,8 @@ export default function DeleteButton(props) {
     try {
       // Delete image from database
       amplitude.track("Delete Image")
-      await deleteImage(image._id);
+      const result = await deleteImage(image._id);
+      if (result?.blocked) return openAlert("info", result.blocked);
 
       // Toaster for successful deletion
       openAlert("success", "Image deleted successfully");

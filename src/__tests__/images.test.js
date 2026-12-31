@@ -137,6 +137,13 @@ describe('deleteImage', () => {
     await expect(deleteImage('img_123')).resolves.toBe(true)
   })
 
+  test('reports a blocked deletion without evicting the image', async () => {
+    const { revalidateTag } = require('next/cache')
+    axios.delete.mockRejectedValueOnce({ response: { status: 409 } })
+    await expect(deleteImage('img_123')).resolves.toEqual({ blocked: expect.stringMatching(/checkout/) })
+    expect(revalidateTag).not.toHaveBeenCalled()
+  })
+
   test('rejects when axios.delete throws', async () => {
     axios.delete.mockRejectedValueOnce(new Error('Network error'))
     await expect(deleteImage('img_123')).rejects.toThrow('Network error')
@@ -431,3 +438,11 @@ describe('getGenerationProgress', () => {
     expect(revalidateTag).not.toHaveBeenCalled()
   })
 })
+
+test.each(['PaymentProcessing', 'PaymentReview'])(
+  'unlockImage returns %s without revalidating an unpaid image', async state => {
+    axios.post.mockRejectedValueOnce({ response: { status: 409, data: { detail: state } } })
+    await expect(unlockImage('img_789', 'sess_abc')).resolves.toEqual({ state })
+    expect(require("next/cache").revalidateTag).not.toHaveBeenCalled()
+  },
+)

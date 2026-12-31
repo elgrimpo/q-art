@@ -74,7 +74,7 @@ app.add_middleware(SlowAPIMiddleware)
 @app.middleware("http")
 async def private_responses(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/images/", "/api/admin/", "/api/generate/", "/api/unlock/", "/api/user/")):
+    if request.url.path.startswith(("/api/checkout/", "/api/images/", "/api/admin/", "/api/generate/", "/api/unlock/", "/api/user/")):
         response.headers["Cache-Control"] = "private, no-store"
     return response
 

@@ -374,6 +374,7 @@ async def test_checkout_unlock_returns_session_url(mock_checkout):
             headers=_guest_auth_headers(),
         )
     assert resp.status_code == 200
+    assert resp.headers["cache-control"] == "private, no-store"
     assert resp.json()["session_url"] == "https://checkout.stripe.com/pay/cs_test"
 
 

@@ -147,3 +147,18 @@ test.each([true, false])('tracks the HD download outcome after the file request 
     click.mockRestore()
   }
 })
+
+test.each(['PaymentReview', 'CheckoutInProgress', 'PaymentProcessing', 'PaymentRecorded'])(
+  '%s never starts another payment or reports a purchase failure', async state => {
+    mockCreateUnlockCheckout.mockResolvedValueOnce({ state })
+    render(<UnlockButton image={{ _id: 'img1' }} />)
+    await clickUnlock()
+    expect(window.location.href).toBe(state === 'PaymentRecorded' ? '/images/img1' : '')
+    for (const name of [EVENTS.PURCHASE_FAILED, EVENTS.CHECKOUT_STARTED]) {
+      expect(amplitude.track).not.toHaveBeenCalledWith(name, expect.anything())
+    }
+    if (state !== 'PaymentRecorded') {
+      expect(require('@/store').useStore.getState().alert.severity).toBe('info')
+    }
+  },
+)

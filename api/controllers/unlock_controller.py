@@ -11,7 +11,6 @@ import aioboto3
 import certifi
 import httpx
 import motor.motor_asyncio as motor
-import stripe
 from bson import ObjectId
 from bson.errors import InvalidId
 from botocore.exceptions import ClientError
@@ -23,13 +22,13 @@ from api.controllers.images_controller import s3_bucket_name as S3_BUCKET
 from api.controllers.images_controller import owner_image, require_saved_variants, update_image
 from api.controllers.runware_hd import HD_SIZE, MODEL, RunwareHD
 from api.controllers.runware_render import runware_api_key
+from api.controllers.checkout_sessions import retrieve_session
+from api.controllers.unlock_orders import mark_fulfilled, record_payment
 from api.utils.image_storage import hd_object_key
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-
-stripe.api_key = os.environ["STRIPE_API_KEY"]
 
 mongo_url = os.environ["MONGO_URL"]
 _tls = {"tlsCAFile": certifi.where()} if "localhost" not in mongo_url else {}
@@ -49,20 +48,6 @@ UPSCALE_MODEL = "RealESRGAN_x4plus"
 UPSCALE_SCALE_FACTOR = round(UPSCALE_SIZE / GENERATION_SIZE, 4)
 UPSCALE_TIMEOUT_SECONDS = 120
 UPSCALE_DOWNLOAD_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
-
-
-def _verify_stripe_session(stripe_session_id: str, image_id: str):
-    try:
-        session = stripe.checkout.Session.retrieve(stripe_session_id)
-    except stripe.error.InvalidRequestError:
-        raise HTTPException(status_code=402, detail="Payment session not found")
-    except Exception:
-        logger.error("Stripe session retrieve failed for %s", stripe_session_id, exc_info=True)
-        raise HTTPException(status_code=502, detail="Payment verification unavailable — please try again")
-    if session.status != "complete" or session.payment_status != "paid":
-        raise HTTPException(status_code=402, detail="Payment not completed")
-    if session.metadata.get("image_id") != image_id:
-        raise HTTPException(status_code=400, detail="Session image mismatch")
 
 
 async def _upscale(image_bytes: bytes) -> bytes:
@@ -211,6 +196,7 @@ async def _fulfill_paid_image(image, image_id, user_id, provider):
     claim = {
         "_id": image["_id"], "user_id": user_id,
         "unlocked": {"$ne": True}, "deleting": {"$ne": True},
+        "unlock_pending": True, "paid_session_id": image.get("paid_session_id"),
     }
     try:
         async with asyncio.timeout(HD_REQUEST_SECONDS if runware else 180):
@@ -258,27 +244,39 @@ async def unlock_image(image_id: str, stripe_session_id: str | None, user_id: st
     if image.get("user_id") != user_id:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Idempotent — already done
+    image_id = str(object_id)
     if image.get("unlocked"):
+        await mark_fulfilled(images, image_id, image.get("paid_session_id"))
         return owner_image(image)
 
+    if stripe_session_id and stripe_session_id != image.get("paid_session_id"):
+        session = await retrieve_session(stripe_session_id)
+        if (session.get("metadata") or {}).get("image_id") != image_id:
+            raise HTTPException(400, "Session image mismatch")
+        if session.get("status") != "complete" or session.get("payment_status") != "paid":
+            if (session.get("status") == "complete" and session.get("payment_status") == "unpaid"
+                    and (image.get("checkout") or {}).get("session_id") == stripe_session_id):
+                raise HTTPException(409, "PaymentProcessing")
+            raise HTTPException(402, "Payment not completed")
+        outcome = await record_payment(images, session)
+        if outcome == "review":
+            raise HTTPException(409, "PaymentReview")
+        image = await images.find_one({"_id": object_id, "user_id": user_id})
+        if not image or image.get("paid_session_id") != session["id"]:
+            raise HTTPException(409, "PaymentReview")
+        if image.get("unlocked"):
+            await mark_fulfilled(images, image_id, image["paid_session_id"])
+            return owner_image(image)
+    if not image.get("unlock_pending"):
+        raise HTTPException(402, "Payment not confirmed")
+
     require_saved_variants(image)
-
-    # Verify payment authority
-    if stripe_session_id:
-        await asyncio.to_thread(_verify_stripe_session, stripe_session_id, str(object_id))
-    elif not image.get("unlock_pending"):
-        raise HTTPException(status_code=402, detail="Payment not confirmed")
-
     provider = os.getenv("QART_HD_PROVIDER", "fal")
     if provider not in {"fal", "runware"}:
-        # Keep verified payments retryable while intake is paused.
-        await images.update_one(
-            {"_id": object_id, "user_id": user_id, "unlocked": {"$ne": True}},
-            {"$set": {"unlock_pending": True}},
-        )
         raise HTTPException(503, HD_RETRY)
-    return await _fulfill_paid_image(image, str(object_id), user_id, provider)
+    result = await _fulfill_paid_image(image, image_id, user_id, provider)
+    await mark_fulfilled(images, image_id, image.get("paid_session_id"))
+    return result
 
 
 async def _fulfill_fal(image_id):

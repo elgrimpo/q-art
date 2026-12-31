@@ -1,6 +1,6 @@
 # QRCOD-54 release checks
 
-These steps cover the [identity and media changes](qrcod-55-57-privacy.md), account keys, login codes, test isolation and the public asset split. Keep Next.js and FastAPI on matching versions. Complete a staging rehearsal before production. Never run the generation worker against an existing database as a test.
+These steps cover the [identity and media changes](qrcod-55-57-privacy.md), account keys, login codes, test isolation, the public asset split and [checkout and payment recovery](qrcod-62-63-checkout.md). Keep Next.js and FastAPI on matching versions. Complete a staging rehearsal before production. Never run the generation worker against an existing database as a test.
 
 ## Verify the branch locally
 
@@ -45,5 +45,6 @@ Record environment, build, UTC time, audit results, access matrix outcomes, inva
 | --- | --- | --- |
 | Account preflight and migration | Pending | Pending |
 | S3 and CDN review, direct access denial and cleanup | Pending | Pending |
+| Checkout cutover, delayed payments and recovery | Pending | Pending |
 | Signed-out assets, sharing and paid downloads | Pending | Pending |
 | Old instances retired, caches purged and rollback checked | Pending | Pending |
