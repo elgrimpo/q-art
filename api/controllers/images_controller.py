@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 
 # App imports
 from api.utils.utils import createImagesFilterQuery, prepare_doc
-from api.utils.image_storage import hd_object_key
+from api.utils.image_storage import hd_object_key, image_buckets
 
 
 load_dotenv()
@@ -36,8 +36,7 @@ users = db.get_collection("users")
 images = db.get_collection("images")
 
 # S3
-s3_bucket_name = "qrartimages"
-s3_bucket_watermarked_name = "qrartimageswatermarked"
+s3_bucket_name, s3_bucket_watermarked_name = image_buckets(os.environ)
 s3_session = aioboto3.Session()
 
 # Tried caching a single long-lived client here to skip the per-call

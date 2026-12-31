@@ -4,14 +4,12 @@ export const styles = [
   {
     id: RANDOM_STYLE_ID,
     title: "Random",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6575fc6828c914471b835383.png",
+    image_url: "/marketing/examples/657c185ec7e41120dabfeff9.png",
   },
   {
     id: "6a4cfaec4021f21026e477ed",
     title: "Ukiyo-e",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/656e2d37e3aafee4354c812b.png",
+    image_url: "/marketing/examples/6a4cec90bb83a23ff6eaaa67.png",
     // Rich landing page — promptIdeas + perfectFor present, so /styles/[slug]
     // renders the fuller template (examples grid pulled live from real
     // generations, prompt-idea chips, "perfect for" cards).
@@ -57,22 +55,19 @@ export const styles = [
           title: "Japanese Restaurants",
           description: "Distinctive menus, table cards, and takeaway packaging",
           icon: "RestaurantOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ukiyo-e-restaurant.webp",
+          imageUrl: "/marketing/placements/ukiyo-e-restaurant.webp",
         },
         {
           title: "Music & Nightlife",
           description: "High-energy posters, event screens, and venue signage",
           icon: "NightlifeOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ukiyo-e-nightlife.webp",
+          imageUrl: "/marketing/placements/ukiyo-e-nightlife.webp",
         },
         {
           title: "Art & Culture",
           description: "Gallery signage, exhibitions, and cultural events",
           icon: "MuseumOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ukiyo-e-festival.webp",
+          imageUrl: "/marketing/placements/ukiyo-e-festival.webp",
         },
       ],
     },
@@ -80,8 +75,7 @@ export const styles = [
   {
     id: "6a4cfaed4021f21026e477ee",
     title: "Expressionism",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a5e9b78443f68b0538839e6.png",
+    image_url: "/marketing/examples/657c2e593be54bfd1a349404.png",
     landingPage: {
       slug: "expressionism-qr-code",
       tagline: "Bold brushstrokes and emotional energy.",
@@ -124,22 +118,19 @@ export const styles = [
           title: "Music & Nightlife",
           description: "High-impact posters, tickets, and venue graphics",
           icon: "MusicNoteOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/expressionism-music-nightlife.webp",
+          imageUrl: "/marketing/placements/expressionism-music-nightlife.webp",
         },
         {
           title: "Creative Campaigns",
           description: "Bold branding and identity work for creative studios",
           icon: "CampaignOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/expressionism-creative-campaigns.webp",
+          imageUrl: "/marketing/placements/expressionism-creative-campaigns.webp",
         },
         {
           title: "Retail & Fashion",
           description: "Vivid storefronts, pop-ups, and window displays",
           icon: "StorefrontOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/expressionism-retail-fashion.webp",
+          imageUrl: "/marketing/placements/expressionism-retail-fashion.webp",
         },
       ],
     },
@@ -147,8 +138,7 @@ export const styles = [
   {
     id: "6a4cfaed4021f21026e477ef",
     title: "Low Poly Art",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/65a167cad076ab86bf56ac89.png",
+    image_url: "/marketing/examples/6a4ce6c0ff04bc3ecf346106.png",
     landingPage: {
       slug: "low-poly-qr-code",
       tagline: "Geometric shapes with modern depth.",
@@ -190,22 +180,19 @@ export const styles = [
           title: "Gaming & Esports",
           description: "Distinctive graphics for communities and events",
           icon: "SportsEsportsOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/lowpoly-gaming-esports.webp",
+          imageUrl: "/marketing/placements/lowpoly-gaming-esports.webp",
         },
         {
           title: "Outdoor Advertising",
           description: "Bold billboards and campaign displays",
           icon: "CampaignOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/lowpoly-outdoor-advertising.webp",
+          imageUrl: "/marketing/placements/lowpoly-outdoor-advertising.webp",
         },
         {
           title: "Food & Beverage",
           description: "Eye-catching signage for food trucks and street food",
           icon: "RestaurantOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/lowpoly-food-beverage.webp",
+          imageUrl: "/marketing/placements/lowpoly-food-beverage.webp",
         },
       ],
     },
@@ -213,8 +200,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f0",
     title: "Photography",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a4abe9e2164b64ac00f0758.png",
+    image_url: "/marketing/examples/6a4993712164b64ac00f0754.png",
     landingPage: {
       slug: "photography-qr-code",
       tagline: "Realistic scenes with rich detail.",
@@ -256,22 +242,19 @@ export const styles = [
           title: "Food & Beverage",
           description: "Realistic menus, campaigns, and product scenes",
           icon: "RestaurantOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/photography-food-beverage.webp",
+          imageUrl: "/marketing/placements/photography-food-beverage.webp",
         },
         {
           title: "Travel & Property",
           description: "Destination, hotel, and real-estate marketing",
           icon: "TravelExploreOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/photography-travel-property.webp",
+          imageUrl: "/marketing/placements/photography-travel-property.webp",
         },
         {
           title: "Product Advertising",
           description: "Lifestyle imagery that makes products feel tangible",
           icon: "ShoppingBagOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/photography-product-advertising.webp",
+          imageUrl: "/marketing/placements/photography-product-advertising.webp",
         },
       ],
     },
@@ -280,8 +263,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f2",
     title: "Doodle Art",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/65a19822d076ab86bf56acab.png",
+    image_url: "/marketing/examples/674cb8b31008ec6ead2c9531.png",
     landingPage: {
       slug: "doodle-art-qr-code",
       tagline: "Playful hand-drawn doodles and icons.",
@@ -326,22 +308,19 @@ export const styles = [
           title: "Education",
           description: "Friendly QR codes for classes and learning materials",
           icon: "SchoolOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/doodle-education.webp",
+          imageUrl: "/marketing/placements/doodle-education.webp",
         },
         {
           title: "Creators",
           description: "Playful portfolio, profile, and social links",
           icon: "BrushOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/doodle-creators.webp",
+          imageUrl: "/marketing/placements/doodle-creators.webp",
         },
         {
           title: "Apparel & Merch",
           description: "Playful designs for t-shirts, stickers, and gear",
           icon: "CheckroomOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/doodle-apparel-merch.webp",
+          imageUrl: "/marketing/placements/doodle-apparel-merch.webp",
         },
       ],
     },
@@ -349,8 +328,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f3",
     title: "Ink",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6595dd1fd3f4c7d50f757b65.png",
+    image_url: "/marketing/examples/6a5eade1087f112b66da5894.png",
     landingPage: {
       slug: "ink-qr-code",
       tagline: "Elegant ink wash and expressive linework.",
@@ -392,22 +370,19 @@ export const styles = [
           title: "Premium Hospitality",
           description: "Elegant menus, wine lists, and guest collateral",
           icon: "WineBarOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ink-premium-hospitality.webp",
+          imageUrl: "/marketing/placements/ink-premium-hospitality.webp",
         },
         {
           title: "Editorial Design",
           description: "Refined QR art for books, magazines, and prints",
           icon: "MenuBookOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ink-editorial-design.webp",
+          imageUrl: "/marketing/placements/ink-editorial-design.webp",
         },
         {
           title: "Art & Fashion",
           description: "Distinctive material for studios and exhibitions",
           icon: "DesignServicesOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ink-art-fashion.webp",
+          imageUrl: "/marketing/placements/ink-art-fashion.webp",
         },
       ],
     },
@@ -415,8 +390,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f4",
     title: "Oil Painting",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a5ea19e4a20fe6fcb8257b4.png",
+    image_url: "/marketing/examples/6a4cea25bb83a23ff6eaaa61.png",
     landingPage: {
       slug: "oil-painting-qr-code",
       tagline: "Rich textures and painterly strokes.",
@@ -458,22 +432,19 @@ export const styles = [
           title: "Wine & Gourmet",
           description: "Rich artwork for labels, menus, and tastings",
           icon: "WineBarOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/oilpainting-wine-gourmet.webp",
+          imageUrl: "/marketing/placements/oilpainting-wine-gourmet.webp",
         },
         {
           title: "Luxury Hospitality",
           description: "Elegant guest material for hotels and restaurants",
           icon: "HotelOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/oilpainting-luxury-hospitality.webp",
+          imageUrl: "/marketing/placements/oilpainting-luxury-hospitality.webp",
         },
         {
           title: "Cafés & Bistros",
           description: "Warm painted artwork for menus and café signage",
           icon: "LocalCafeOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/oilpainting-cafes-bistros.webp",
+          imageUrl: "/marketing/placements/oilpainting-cafes-bistros.webp",
         },
       ],
     },
@@ -481,8 +452,7 @@ export const styles = [
   {
     id: "6a5eb077a3fee5360c2b8518",
     title: "Papercut",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a5f28c5b8326dfe9a840dd5.png",
+    image_url: "/marketing/placements/papercut-architecture-design.webp",
     landingPage: {
       slug: "papercut-art-qr-code",
       tagline: "Layered cutouts and intricate silhouette art.",
@@ -525,22 +495,19 @@ export const styles = [
           title: "Architecture & Design",
           description: "Bold layered art for design studios and print",
           icon: "ApartmentOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/papercut-architecture-design.webp",
+          imageUrl: "/marketing/placements/papercut-architecture-design.webp",
         },
         {
           title: "Retail & Vendors",
           description: "Eye-catching layered art for stalls, shops, and markets",
           icon: "StorefrontOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/papercut-retail-vendors.webp",
+          imageUrl: "/marketing/placements/papercut-retail-vendors.webp",
         },
         {
           title: "Apparel & Fashion",
           description: "Vibrant cutout designs for shirts and merch",
           icon: "CheckroomOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/papercut-apparel-fashion.webp",
+          imageUrl: "/marketing/placements/papercut-apparel-fashion.webp",
         },
       ],
     },
@@ -548,8 +515,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f6",
     title: "Watercolor",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a49894ce43200a51524b869.png",
+    image_url: "/marketing/examples/6a4ce9fdbb83a23ff6eaaa60.png",
     // Rich landing page — promptIdeas + perfectFor present, so /styles/[slug]
     // renders the fuller template (examples grid pulled live from real
     // generations, prompt-idea chips, "perfect for" cards).
@@ -604,22 +570,19 @@ export const styles = [
           title: "Wedding Stationery",
           description: "Elegant saves, invites & thank you cards",
           icon: "FavoriteBorderOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/watercolor-wedding-stationery.webp",
+          imageUrl: "/marketing/placements/watercolor-wedding-stationery.webp",
         },
         {
           title: "Menus & Events",
           description: "Beautiful menus and event signage that guests love",
           icon: "LocalCafeOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/watercolor-menus-events.webp",
+          imageUrl: "/marketing/placements/watercolor-menus-events.webp",
         },
         {
           title: "Real Estate & Property",
           description: "Soft, artistic marketing for listings and developments",
           icon: "TravelExploreOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/watercolor-real-estate-property.webp",
+          imageUrl: "/marketing/placements/watercolor-real-estate-property.webp",
         },
       ],
     },
@@ -627,8 +590,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f7",
     title: "Ghibli",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a4bbb07890b1939b5192cd8.png",
+    image_url: "/marketing/placements/ghibli-travel-nature.webp",
     // Public-facing copy uses "Whimsical Anime," never "Ghibli"/"Studio
     // Ghibli" — avoids implying official affiliation with the studio.
     // The internal title/id stay "Ghibli" to match the Mongo style_title
@@ -680,22 +642,19 @@ export const styles = [
           title: "Family Events",
           description: "Warm invitations, activities, and celebration material",
           icon: "FamilyRestroomOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ghibli-family-events.webp",
+          imageUrl: "/marketing/placements/ghibli-family-events.webp",
         },
         {
           title: "Travel & Nature",
           description: "Whimsical guides, maps, and destination content",
           icon: "ForestOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ghibli-travel-nature.webp",
+          imageUrl: "/marketing/placements/ghibli-travel-nature.webp",
         },
         {
           title: "Publishing & Media",
           description: "Cover art for travel magazines and guidebooks",
           icon: "AutoStoriesOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/ghibli-publishing-media.webp",
+          imageUrl: "/marketing/placements/ghibli-publishing-media.webp",
         },
       ],
     },
@@ -703,8 +662,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f8",
     title: "Cyberpunk",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a4508cc3b23a83b1fa7b4c3.png",
+    image_url: "/marketing/placements/cyberpunk-music-nightlife.webp",
     landingPage: {
       slug: "cyberpunk-qr-code",
       tagline: "Neon lights and futuristic urban vibes.",
@@ -746,22 +704,19 @@ export const styles = [
           title: "Music & Nightlife",
           description: "High-energy posters, screens, and venue signage",
           icon: "NightlifeOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/cyberpunk-music-nightlife.webp",
+          imageUrl: "/marketing/placements/cyberpunk-music-nightlife.webp",
         },
         {
           title: "Events & Tickets",
           description: "Bold tickets and passes for races and live events",
           icon: "CelebrationOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/cyberpunk-events-tickets.webp",
+          imageUrl: "/marketing/placements/cyberpunk-events-tickets.webp",
         },
         {
           title: "Digital Art & NFTs",
           description: "Futuristic collections and gallery drops",
           icon: "MemoryOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/cyberpunk-digital-art-nfts.webp",
+          imageUrl: "/marketing/placements/cyberpunk-digital-art-nfts.webp",
         },
       ],
     },
@@ -769,8 +724,7 @@ export const styles = [
   {
     id: "6a4cfaef4021f21026e477f9",
     title: "Illustration",
-    image_url:
-      "https://qrartimages.s3.us-west-1.amazonaws.com/6a4bb59e2cfa329e8d58854c.png",
+    image_url: "/marketing/examples/6a4ce04363905bcbb0ff4df2.png",
     landingPage: {
       slug: "illustration-qr-code",
       tagline: "Creative illustrated scenes for any idea.",
@@ -813,22 +767,19 @@ export const styles = [
           title: "Brand Campaigns",
           description: "Custom artwork for launches and social storytelling",
           icon: "CampaignOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/illustration-brand-campaigns.webp",
+          imageUrl: "/marketing/placements/illustration-brand-campaigns.webp",
         },
         {
           title: "Events & Invitations",
           description: "Memorable visuals for celebrations and gatherings",
           icon: "CelebrationOutlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/illustration-events-invitations.webp",
+          imageUrl: "/marketing/placements/illustration-events-invitations.webp",
         },
         {
           title: "Packaging & Merch",
           description: "Flexible illustrated QR codes for physical products",
           icon: "Inventory2Outlined",
-          imageUrl:
-            "https://qrartimages.s3.us-west-1.amazonaws.com/product-placements/illustration-packaging-merch.webp",
+          imageUrl: "/marketing/placements/illustration-packaging-merch.webp",
         },
       ],
     },

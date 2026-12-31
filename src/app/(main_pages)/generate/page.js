@@ -85,7 +85,7 @@ export default function GeneratePage() {
           }}
         />
 
-        {/* Hero image — next/image auto-converts to WebP, generates srcset, preloads as LCP */}
+        {/* Preload the static marketing image for LCP */}
         <Box
           className="BannerImage"
           sx={{
@@ -100,7 +100,7 @@ export default function GeneratePage() {
           }}
         >
           <Image
-            src="https://qrartimages.s3.us-west-1.amazonaws.com/654f3d47bef0549f910f70ca.png"
+            src="/marketing/examples/6a3dc4f207081d42c13e70f7.png"
             alt="Example AI-generated QR code artwork"
             fill
             sizes="(max-width: 1024px) 100vw, 70vw"

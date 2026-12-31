@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 from api.utils.image_storage import hd_object_key
+from api.controllers.images_controller import s3_bucket_name as S3_BUCKET
 from api.controllers.images_controller import admin_image, preview_object_key, s3_bucket_watermarked_name
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,6 @@ _client = motor.AsyncIOMotorClient(mongo_url, **_tls)
 _db = _client.get_database("QART")
 images = _db.get_collection("images")
 
-S3_BUCKET = "qrartimages"
 s3_session = aioboto3.Session()
 
 

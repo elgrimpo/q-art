@@ -229,7 +229,9 @@ describe('getImages', () => {
   })
 
   test('resolves with the image array', async () => {
-    const fakeImages = [{ _id: 'img1' }, { _id: 'img2' }]
+    const fakeImages = ['img1', 'img2'].map(_id => ({
+      _id, is_shared: true, watermarked_image_url: '/api/images/preview/' + _id,
+    }))
     fetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve(fakeImages),
@@ -349,7 +351,7 @@ describe('getImageById', () => {
   test('calls fetch with the correct image URL', async () => {
     fetch.mockResolvedValueOnce({
       ok: true,
-      json: () => Promise.resolve({ _id: 'img_abc' }),
+      json: () => Promise.resolve({ is_shared: false, _id: 'img_abc' }),
     })
     await getImageById('507f1f77bcf86cd799439011')
     const [url] = fetch.mock.calls[0]
@@ -357,7 +359,7 @@ describe('getImageById', () => {
   })
 
   test('resolves with the image data', async () => {
-    const fakeImage = { _id: 'img_abc', prompt: 'a dragon' }
+    const fakeImage = { is_shared: false, _id: 'img_abc', prompt: 'a dragon' }
     fetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve(fakeImage),

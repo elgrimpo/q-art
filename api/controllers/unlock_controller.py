@@ -19,6 +19,7 @@ from dotenv import load_dotenv
 from fastapi import HTTPException
 from PIL import Image
 
+from api.controllers.images_controller import s3_bucket_name as S3_BUCKET
 from api.controllers.images_controller import owner_image, require_saved_variants, update_image
 from api.controllers.runware_hd import HD_SIZE, MODEL, RunwareHD
 from api.controllers.runware_render import runware_api_key
@@ -37,7 +38,6 @@ _db = _motor_client.get_database("QART")
 images = _db.get_collection("images")
 
 s3_session = aioboto3.Session()
-S3_BUCKET = "qrartimages"
 
 # Images are generated at 768px (see api/utils/utils.py). On unlock we upscale
 # to ~2048px via fal.ai's ESRGAN endpoint. The scale is approximately 2.667.

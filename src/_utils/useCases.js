@@ -29,7 +29,7 @@ export function stockAsset(assetId) {
 }
 
 export function styleGalleryImage(assetId) {
-  return `https://qrartimageswatermarked.s3.us-west-1.amazonaws.com/${assetId}.png`;
+  return `/marketing/examples/${assetId}.png`;
 }
 
 export function generateCarouselCards() {

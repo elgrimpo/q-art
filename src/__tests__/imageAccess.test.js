@@ -17,7 +17,7 @@ const imageId = "507f1f77bcf86cd799439011";
 const context = { params: { imageId } };
 const request = new Request("http://localhost/");
 const base = "http://backend";
-const image = { _id: imageId, watermarked_image_url: "/api/images/preview/" + imageId };
+const image = { _id: imageId, is_shared: true, watermarked_image_url: "/api/images/preview/" + imageId };
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_BACKEND_URL = base;
@@ -69,4 +69,18 @@ test.each([
     headers: { Authorization: "Bearer owner" }, cache: "no-store", redirect: "error",
   }));
   expect((await route(request, context)).status).toBe(502);
+});
+
+test.each([
+  { is_shared: undefined },
+  { is_shared: false },
+  { image_url: "https://example.test/original.png" },
+  { watermarked_image_url: "https://example.test/preview.png" },
+  { prompt: "private" },
+])("old or private records cannot reach public pages (%j)", async fields => {
+  getBackendToken.mockResolvedValue(null);
+  const row = { ...image, ...fields };
+  fetch.mockResolvedValueOnce(Response.json([row])).mockResolvedValueOnce(Response.json(row));
+  await expect(getImages({ scope: "public" })).rejects.toThrow("Incompatible gallery");
+  await expect(getImageById(imageId)).rejects.toThrow("Incompatible gallery");
 });

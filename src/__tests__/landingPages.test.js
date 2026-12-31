@@ -22,7 +22,7 @@ describe('rich style landing pages — shape invariants', () => {
     }
   })
 
-  test('every rich landingPage has at least 3 perfectFor cards, each with a resolvable icon and a product-placements imageUrl', () => {
+  test('every rich landingPage has at least 3 perfectFor cards, each with a resolvable icon and a local placement image', () => {
     for (const s of richStyles()) {
       const lp = s.landingPage
       expect(lp.perfectFor.length).toBeGreaterThanOrEqual(3)
@@ -32,7 +32,7 @@ describe('rich style landing pages — shape invariants', () => {
         expect(card.title.length).toBeGreaterThan(0)
         expect(typeof card.description).toBe('string')
         expect(card.description.length).toBeGreaterThan(0)
-        expect(card.imageUrl).toMatch(/(?:^|\.amazonaws\.com)\/product-placements\//)
+        expect(card.imageUrl).toMatch(/^\/marketing\/placements\//)
       }
     }
   })

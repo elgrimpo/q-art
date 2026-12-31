@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { ImageResponse } from 'next/og';
 
 // Site-wide default Open Graph / Twitter image. Lives at the app root so every
@@ -9,8 +11,9 @@ export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 export default async function Image() {
-  const exampleImageUrl =
-    'https://qrartimages.s3.us-west-1.amazonaws.com/654f3d47bef0549f910f70ca.png';
+  // Rendering can happen at build time, before an HTTP origin is available.
+  const png = await readFile(path.join(process.cwd(), 'public/marketing/examples/6a3dc4f207081d42c13e70f7.png'));
+  const exampleImageUrl = `data:image/png;base64,${png.toString('base64')}`;
 
   return new ImageResponse(
     (

@@ -32,7 +32,7 @@ export function generateMetadata({ params }) {
       url,
       siteName: "QR AI",
       type: "website",
-      images: [{ url: style.image_url, width: 1024, height: 1024 }],
+      images: [{ url: style.image_url }],
     },
   };
 }
@@ -112,7 +112,7 @@ function SimpleStyleLayout({ style, lp, otherStyle }) {
       >
         <Image
           src={style.image_url}
-          alt={`Example ${displayTitle} style AI-generated QR code`}
+          alt={`${displayTitle} QR code example`}
           width={800}
           height={800}
           priority
@@ -206,7 +206,7 @@ function RichStyleLayout({ style, lp, examples }) {
       headingLines={lp.headingLines}
       headingAccent={lp.headingAccent}
       intro={lp.intro}
-      hero={{ src: style.image_url, alt: `Example ${displayTitle} style AI-generated QR code` }}
+      hero={{ src: style.image_url, alt: `${displayTitle} QR code example` }}
       highlights={lp.features}
       galleryTitle={`${displayTitle} QR Code Examples`}
       gallery={<ExamplesCarousel initialExamples={examples} styleTitle={displayTitle} caption={lp.exampleCaption} />}

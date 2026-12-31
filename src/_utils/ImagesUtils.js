@@ -22,15 +22,31 @@ async function imageReadOptions() {
   };
 }
 
+// During a rolling release, an older API may still send original object
+// URLs and full records. Reject the entire response before rendering it.
+function checkedImage(image, publicOnly) {
+  const preview = image?.watermarked_image_url;
+  if (
+    typeof image?.is_shared !== "boolean" ||
+    "image_url" in image ||
+    (preview !== undefined && preview !== "/api/images/preview/" + image._id) ||
+    (publicOnly && (!image.is_shared || !preview || "user_id" in image || "prompt" in image))
+  ) {
+    throw new Error("Incompatible gallery response");
+  }
+  return image;
+}
+
 export const getImageById = async (imageId) => {
   if (!/^[0-9a-f]{24}$/i.test(imageId)) return notFound();
+  const options = await imageReadOptions();
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/get/${imageId}`,
-    await imageReadOptions()
+    options
   );
   if (response.status === 404) return notFound();
   if (!response.ok) throw new Error("Failed to fetch image");
-  return response.json();
+  return checkedImage(await response.json(), !options.headers.Authorization);
 };
 
 export const setImageSharing = async (imageId, isShared) => {
@@ -66,7 +82,8 @@ export const getImages = async (params) => {
     await imageReadOptions()
   );
   if (!response.ok) throw new Error("Failed to fetch images");
-  return response.json();
+  const publicOnly = !["mine", "admin"].includes(cleaned.scope);
+  return (await response.json()).map(image => checkedImage(image, publicOnly));
 };
 
 /* -------------------------------------------------------------------------- */
