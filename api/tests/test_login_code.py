@@ -1,171 +1,128 @@
+import asyncio
 import json
-import os
 from datetime import datetime, timedelta
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
-from api.controllers.login_code_controller import (
-    request_login_code,
-    verify_login_code,
-    _hash_code,
-    MAX_ATTEMPTS,
-)
+from api.controllers import login_code_controller as login
+from api.controllers.login_code_controller import request_login_code, verify_login_code
 
-EMAIL = "user@example.com"
+EMAIL = "user@example.test"
 
 
-# ------------------------------ REQUEST CODE ------------------------------- #
-
-@patch("api.controllers.login_code_controller.send_login_code_email", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller._ensure_ttl_index", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_request_stores_hashed_code_and_sends(mock_codes, _idx, mock_send):
-    mock_codes.find_one = AsyncMock(return_value=None)
-    mock_codes.replace_one = AsyncMock()
-
-    result = await request_login_code(EMAIL)
-
-    assert isinstance(result, JSONResponse)
-    mock_send.assert_awaited_once()
-    sent_email, sent_code = mock_send.await_args.args
-    assert sent_email == EMAIL
-    assert len(sent_code) == 6 and sent_code.isdigit()
-
-    stored = mock_codes.replace_one.await_args.args[1]
-    # The plaintext code is never stored; only its hash.
-    assert stored["code_hash"] == _hash_code(EMAIL, sent_code)
-    assert stored["code_hash"] != sent_code
-    assert stored["attempts"] == 0
-    assert stored["expires_at"] > datetime.utcnow()
+@pytest.fixture
+async def mailbox(isolated_db, monkeypatch):
+    clock = Mock(return_value=datetime.utcnow().replace(microsecond=0))
+    send = AsyncMock()
+    monkeypatch.setattr(login, "_now", clock)
+    monkeypatch.setattr(login, "login_codes", isolated_db.login_code_state)
+    monkeypatch.setattr(login, "_index_ensured", False)
+    monkeypatch.setattr(login, "send_login_code_email", send)
+    monkeypatch.setattr(login.secrets, "randbelow", Mock(side_effect=range(100)))
+    return clock, send
 
 
-@patch("api.controllers.login_code_controller.send_login_code_email", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller._ensure_ttl_index", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_request_enforces_resend_cooldown(mock_codes, _idx, mock_send):
-    mock_codes.find_one = AsyncMock(return_value={
-        "email": EMAIL,
-        "last_sent_at": datetime.utcnow(),       # just sent
-        "window_start": datetime.utcnow(),
-        "send_count": 1,
-    })
-    mock_codes.replace_one = AsyncMock()
+async def test_concurrent_sends_and_single_consumption(mailbox):
+    clock, send = mailbox
+    results = await asyncio.gather(*(request_login_code(" User@Example.TEST ") for _ in range(12)),
+                                   return_exceptions=True)
+    assert sum(isinstance(r, JSONResponse) for r in results) == 1
+    assert sum(isinstance(r, HTTPException) and r.detail == "ResendCooldown" for r in results) == 11
+    send.assert_awaited_once()
+    email, code = send.await_args.args
+    assert email == EMAIL and len(code) == 6 and code.isdigit()
+    row = await login.login_codes.find_one({"_id": EMAIL})
+    assert row["challenge"]["code_hash"] == login._hash_code(email, code)
+    assert row["challenge"]["attempts"] == 0
+    assert row["challenge"]["expires_at"] < row["cleanup_at"]
+    assert "code" not in row["challenge"]
+    assert (await login.login_codes.index_information())["cleanup_at_1"]["expireAfterSeconds"] == 0
 
-    with pytest.raises(HTTPException) as exc:
+    results = await asyncio.gather(*(verify_login_code(email, code) for _ in range(12)),
+                                   return_exceptions=True)
+    assert [json.loads(r.body) for r in results if isinstance(r, JSONResponse)] == [{"name": "user"}]
+    assert sum(isinstance(r, HTTPException) and r.detail == "InvalidCode" for r in results) == 11
+    with pytest.raises(HTTPException, match="ResendCooldown"):
+        await request_login_code(email)
+
+
+async def test_rolling_cap_survives_expiry_and_consumption(mailbox):
+    clock, send = mailbox
+    start = clock.return_value
+    for i in range(login.MAX_SENDS_PER_WINDOW):
+        clock.return_value = start + timedelta(seconds=i * login.RESEND_COOLDOWN_SECONDS)
         await request_login_code(EMAIL)
-
-    assert exc.value.status_code == 429
-    assert exc.value.detail == "ResendCooldown"
-    mock_send.assert_not_awaited()
-
-
-@patch("api.controllers.login_code_controller.send_login_code_email", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller._ensure_ttl_index", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_request_enforces_hourly_send_cap(mock_codes, _idx, mock_send):
-    mock_codes.find_one = AsyncMock(return_value={
-        "email": EMAIL,
-        "last_sent_at": datetime.utcnow() - timedelta(minutes=5),  # past cooldown
-        "window_start": datetime.utcnow() - timedelta(minutes=10), # window still open
-        "send_count": 5,                                           # cap reached
-    })
-    mock_codes.replace_one = AsyncMock()
-
-    with pytest.raises(HTTPException) as exc:
+        if i == 0:
+            await verify_login_code(EMAIL, send.await_args.args[1])
+    clock.return_value += timedelta(seconds=login.CODE_TTL_SECONDS)
+    with pytest.raises(HTTPException, match="CodeExpired"):
+        await verify_login_code(EMAIL, send.await_args.args[1])
+    with pytest.raises(HTTPException, match="TooManyRequests"):
         await request_login_code(EMAIL)
+    assert send.await_count == login.MAX_SENDS_PER_WINDOW
+    clock.return_value = start + timedelta(hours=1)
+    await request_login_code(EMAIL)
+    assert send.await_count == login.MAX_SENDS_PER_WINDOW + 1
 
-    assert exc.value.status_code == 429
-    assert exc.value.detail == "TooManyRequests"
-    mock_send.assert_not_awaited()
 
-
-@patch("api.controllers.login_code_controller.send_login_code_email", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller._ensure_ttl_index", new_callable=AsyncMock)
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_request_does_not_persist_when_send_fails(mock_codes, _idx, mock_send):
-    """A Resend failure must not burn a rate-limit slot or start the cooldown."""
-    mock_codes.find_one = AsyncMock(return_value=None)
-    mock_codes.replace_one = AsyncMock()
-    mock_send.side_effect = HTTPException(status_code=502, detail="EmailSendFailed")
-
-    with pytest.raises(HTTPException) as exc:
+async def test_failed_delivery_preserves_code_and_allows_retry(mailbox):
+    clock, send = mailbox
+    await request_login_code(EMAIL)
+    first = send.await_args.args[1]
+    clock.return_value += timedelta(minutes=1)
+    send.side_effect = HTTPException(502, "EmailSendFailed")
+    with pytest.raises(HTTPException, match="EmailSendFailed"):
         await request_login_code(EMAIL)
-
-    assert exc.value.status_code == 502
-    mock_codes.replace_one.assert_not_awaited()
-
-
-# ------------------------------- VERIFY CODE ------------------------------- #
-
-def _valid_doc(code, **overrides):
-    base = {
-        "email": EMAIL,
-        "code_hash": _hash_code(EMAIL, code),
-        "expires_at": datetime.utcnow() + timedelta(minutes=5),
-        "attempts": 0,
-    }
-    base.update(overrides)
-    return base
+    await verify_login_code(EMAIL, first)
+    send.side_effect = None
+    await request_login_code(EMAIL)
+    row = await login.login_codes.find_one({"_id": EMAIL})
+    assert len(row["sends"]) == 2
 
 
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_verify_success_returns_name_and_clears_code(mock_codes):
-    mock_codes.find_one = AsyncMock(return_value=_valid_doc("123456"))
-    mock_codes.delete_one = AsyncMock()
-
-    result = await verify_login_code(EMAIL, "123456")
-
-    assert isinstance(result, JSONResponse)
-    mock_codes.delete_one.assert_awaited_once_with({"email": EMAIL})
-    body = json.loads(result.body)
-    assert body["name"] == "user"
-
-
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_verify_wrong_code_increments_attempts(mock_codes):
-    mock_codes.find_one = AsyncMock(return_value=_valid_doc("123456"))
-    mock_codes.update_one = AsyncMock()
-
-    with pytest.raises(HTTPException) as exc:
-        await verify_login_code(EMAIL, "000000")
-
-    assert exc.value.status_code == 400
-    assert exc.value.detail == "InvalidCode"
-    inc = mock_codes.update_one.await_args.args[1]
-    assert inc["$inc"]["attempts"] == 1
+async def test_replacement_rejects_stale_writes_and_bounds_attempts(mailbox):
+    clock, send = mailbox
+    await request_login_code(EMAIL)
+    first = send.await_args.args[1]
+    snapshot = await login.login_codes.find_one({"_id": EMAIL})
+    clock.return_value += timedelta(minutes=1)
+    await request_login_code(EMAIL)
+    current = send.await_args.args[1]
+    with patch.object(login.login_codes, "find_one", AsyncMock(return_value=snapshot)):
+        for guess in (first, "000000"):
+            with pytest.raises(HTTPException, match="InvalidCode"):
+                await verify_login_code(EMAIL, guess)
+    assert (await login.login_codes.find_one({"_id": EMAIL}))["challenge"]["attempts"] == 0
+    errors = await asyncio.gather(*(verify_login_code(EMAIL, first) for _ in range(12)),
+                                  return_exceptions=True)
+    assert all(isinstance(e, HTTPException) and e.status_code == 400 for e in errors)
+    row = await login.login_codes.find_one({"_id": EMAIL})
+    assert row["challenge"]["attempts"] == login.MAX_ATTEMPTS
+    with pytest.raises(HTTPException, match="TooManyAttempts"):
+        await verify_login_code(EMAIL, current)
 
 
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_verify_no_code_is_invalid(mock_codes):
-    mock_codes.find_one = AsyncMock(return_value=None)
-    with pytest.raises(HTTPException) as exc:
-        await verify_login_code(EMAIL, "123456")
-    assert exc.value.detail == "InvalidCode"
+@pytest.mark.parametrize("failed", [True, False])
+async def test_delayed_send_cannot_replace_newer_challenge(mailbox, failed):
+    clock, send = mailbox
 
+    async def slow_delivery(email, _code):
+        clock.return_value += timedelta(minutes=1)
+        send.side_effect = None
+        await request_login_code(email)
+        if failed:
+            raise HTTPException(502, "EmailSendFailed")
 
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_verify_expired_code(mock_codes):
-    mock_codes.find_one = AsyncMock(
-        return_value=_valid_doc("123456", expires_at=datetime.utcnow() - timedelta(seconds=1))
-    )
-    mock_codes.delete_one = AsyncMock()
-    with pytest.raises(HTTPException) as exc:
-        await verify_login_code(EMAIL, "123456")
-    assert exc.value.detail == "CodeExpired"
+    send.side_effect = slow_delivery
+    with pytest.raises(HTTPException, match="EmailSendFailed" if failed else "CodeSuperseded"):
+        await request_login_code(EMAIL)
+    await verify_login_code(EMAIL, send.await_args.args[1])
+    row = await login.login_codes.find_one({"_id": EMAIL})
+    assert len(row["sends"]) == (1 if failed else 2)
 
-
-@patch("api.controllers.login_code_controller.login_codes")
-async def test_verify_locks_out_after_max_attempts(mock_codes):
-    mock_codes.find_one = AsyncMock(return_value=_valid_doc("123456", attempts=MAX_ATTEMPTS))
-    with pytest.raises(HTTPException) as exc:
-        await verify_login_code(EMAIL, "123456")
-    assert exc.value.detail == "TooManyAttempts"
-
-
-# ------------------------------ ROUTE WIRING ------------------------------- #
 
 @patch("api.main.request_login_code", new_callable=AsyncMock)
 async def test_request_code_endpoint_delegates(mock_req):
