@@ -1,4 +1,5 @@
 import Link from "next/link";
+import StylePageLink from "@/_components/StylePageLink";
 import Image from "next/image";
 import { Box, Typography, Button } from "@mui/material";
 import BeforeAfterSlider from "../qr-code-that-looks-like-art/BeforeAfterSlider";
@@ -36,7 +37,6 @@ const articleSchema = {
   description:
     "Do artistic AI QR codes actually scan? Yes — here's why error correction makes it possible, what makes a code fail, and how to guarantee yours works before you print it.",
   datePublished: PUBLISHED,
-  dateModified: PUBLISHED,
   author: { "@type": "Organization", name: "QR AI", url: "https://www.qr-ai.co" },
   publisher: {
     "@type": "Organization",
@@ -147,8 +147,14 @@ export default function AreArtisticQrCodesScannablePost() {
         (ControlNet) that&rsquo;s specifically trained to preserve the
         underlying dark/light QR structure while painting the rest of the
         image around it. The QR pattern isn&rsquo;t hidden under the art; it{" "}
-        <em>is</em> the art, just interpreted through a style like watercolor,
-        ink, or ukiyo-e. See our{" "}
+        <em>is</em> the art. Compare how the grid shows through in these{" "}
+        <StylePageLink slug="watercolor-qr-code" placement="blog_scannability" style={{ color: "#70E195" }}>
+          watercolor QR codes
+        </StylePageLink>{" "}
+        and{" "}
+        <StylePageLink slug="ink-qr-code" placement="blog_scannability" style={{ color: "#70E195" }}>
+          ink QR codes
+        </StylePageLink>. See our{" "}
         <Link href="/blog/qr-code-that-looks-like-art" style={{ color: "#70E195" }}>
           guide to how AI QR codes are made
         </Link>{" "}

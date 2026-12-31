@@ -13,10 +13,15 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-test("first-time visitors stay on the public use-case page", () => {
-  usePathname.mockReturnValue("/use-cases/weddings");
-  render(<StoreInitializer user={signedOut}>Wedding QR codes</StoreInitializer>);
-  expect(screen.getByText("Wedding QR codes")).toBeVisible();
+test.each([
+  "/use-cases/weddings",
+  "/styles/watercolor-qr-code",
+  "/blog",
+  "/blog/are-artistic-qr-codes-scannable",
+])("first-time visitors stay on %s", (pathname) => {
+  usePathname.mockReturnValue(pathname);
+  render(<StoreInitializer user={signedOut}>QR code guide</StoreInitializer>);
+  expect(screen.getByText("QR code guide")).toBeVisible();
   expect(signIn).not.toHaveBeenCalled();
 });
 
