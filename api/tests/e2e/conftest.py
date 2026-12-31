@@ -1,35 +1,25 @@
-"""
-Shared fixtures for the e2e integration suite.
-
-All tests write to the real QART database and clean up after themselves.
-Run with: pytest api/tests/e2e/ -v --co  (to list without running)
-          pytest api/tests/e2e/ -v        (to run all e2e tests)
-"""
-import asyncio
+"""Database integrations use only the per-test local MongoDB fixture."""
 import os
 import time
+
 import jwt
 import pytest
-import motor.motor_asyncio as motor
-import certifi
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
+@pytest.fixture
+async def mongo_db(local_runware_db, monkeypatch):
+    from api.controllers import images_controller, users_controller, payment_controller, styles_controller
+    from api.utils import auth
 
-
-@pytest.fixture(scope="session")
-def mongo_db():
-    """Motor connection to QART (production DB). Cleaned up after the session."""
-    mongo_url = os.environ["MONGO_URL"]
-    _tls = {"tlsCAFile": certifi.where()} if "localhost" not in mongo_url else {}
-    client = motor.AsyncIOMotorClient(mongo_url, **_tls)
-    db = client.get_database("QART")
-    yield db
-    client.close()
+    db = local_runware_db
+    for module in (users_controller, images_controller):
+        monkeypatch.setattr(module, "db", db)
+        monkeypatch.setattr(module, "images", db.images)
+        monkeypatch.setattr(module, "users", db.users)
+    monkeypatch.setattr(auth, "users", db.users)
+    monkeypatch.setattr(payment_controller, "_images", db.images)
+    monkeypatch.setattr(styles_controller, "styles", db.styles)
+    return db
 
 
 def mint_guest_jwt(guest_id: str) -> str:

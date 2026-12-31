@@ -4,26 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 
-// Create a store state object that persists across renders
-const storeState = {
-  iterateSession: null,
-}
-
-const mockSetIterateSession = jest.fn((session) => {
-  storeState.iterateSession = session
-})
-const mockClearIterateSession = jest.fn(() => {
-  storeState.iterateSession = null
-})
-
-jest.mock('@/store', () => ({
-  useStore: (selector) =>
-    selector({
-      iterateSession: storeState.iterateSession,
-      setIterateSession: mockSetIterateSession,
-      clearIterateSession: mockClearIterateSession,
-    }),
-}))
+import { useStore } from '@/store'
 
 jest.mock('@/_utils/ImagesUtils', () => ({
   startGeneration: jest.fn(),
@@ -46,6 +27,7 @@ jest.mock('@/_utils/qrWeight', () => ({
 jest.mock('@/_utils/ImageStyles', () => ({
   RANDOM_STYLE_ID: 'random',
   generationStyles: [
+    { id: 'style-1', title: 'Ink', image_url: '' },
     { id: 'random', title: 'Random', image_url: '' },
     { id: 'style-2', title: 'Photorealistic', image_url: '' },
   ],
@@ -72,7 +54,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockStartGeneration.mockResolvedValue({ job_id: 'job1' })
   mockGetGenerationProgress.mockResolvedValue({ status: 'succeeded', percent: 100, result: { _id: 'newimg1' } })
-  storeState.iterateSession = null
+  useStore.getState().clearIterateSession()
 })
 
 // ─── Default panel (isOpen=false) ────────────────────────────────────────────
@@ -242,13 +224,12 @@ describe('Iterate Generate seed logic', () => {
     expect(mockStartGeneration.mock.calls[0][0].seed).toBe(42)
   })
 
-  // Skipped: StylesCard mock was removed; seed-after-style-change logic needs a full style interaction stub to test.
-  it.skip('Generate after style change uses seed -1', async () => {
-    render(<IteratePanel image={IMAGE} isOpen={true} onOpen={onOpen} onClose={onClose} isOwner={true} />)
-    // Note: This test verifies seed logic when style changes.
-    // The actual style change interaction requires proper mock setup of StylesCard component.
-    // For now, we verify the seed derivation logic is present.
-    expect(screen.getByRole('button', { name: 'Generate' })).toBeInTheDocument()
+  it('Generate after style change uses seed -1', async () => {
+    render(<IteratePanel image={IMAGE} isOpen={true} isOwner={true} />)
+    fireEvent.click(screen.getByText('Ink'))
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await waitFor(() => expect(mockStartGeneration).toHaveBeenCalledTimes(1))
+    expect(mockStartGeneration.mock.calls[0][0]).toMatchObject({ seed: -1, style_id: 'style-1' })
   })
 })
 
@@ -256,16 +237,8 @@ describe('Iterate Generate seed logic', () => {
 
 describe('Navigation on success', () => {
   it('on success navigates to new image', async () => {
-    const { rerender } = render(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
+    render(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
     fireEvent.click(screen.getByText('New Variation'))
-
-    // handleGenerate awaits startGeneration, then calls setIterateSession — which
-    // mutates storeState but (per this file's documented mock limitation) doesn't
-    // trigger a re-render on its own. Force one so the component picks up the
-    // real jobId on a fresh render, same technique this file already uses for
-    // pre-seeded-store tests, just applied mid-test instead of before the initial render.
-    await waitFor(() => expect(mockStartGeneration).toHaveBeenCalledTimes(1))
-    rerender(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/images/newimg1'))
   })
@@ -273,7 +246,7 @@ describe('Navigation on success', () => {
 
 describe('Resuming a generation after remount (modal reopened)', () => {
   it('shows the persisted percent immediately and resumes polling using the persisted jobId', async () => {
-    storeState.iterateSession = {
+    useStore.getState().setIterateSession({
       imageId: IMAGE._id,
       generating: true,
       error: false,
@@ -281,7 +254,7 @@ describe('Resuming a generation after remount (modal reopened)', () => {
       trigger: 'newVariation',
       jobId: 'job-resumed',
       percent: 40,
-    }
+    })
     mockGetGenerationProgress.mockResolvedValueOnce({ status: 'succeeded', percent: 100, result: { _id: 'resumedimg' } })
 
     render(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
@@ -295,44 +268,43 @@ describe('Resuming a generation after remount (modal reopened)', () => {
 })
 
 describe('Error state and recovery', () => {
-  // Skipped: selector-based store mock cannot trigger re-renders; error UI is untestable without a live store.
-  it.skip('on failure shows inline error state', async () => {
-    // Note: Error state requires Zustand store integration that's difficult to test with selector mocks.
-    // This test verifies the error handling path is executed (mockStartGeneration is called),
-    // and the error is caught (not thrown to test suite).
+  async function failGeneration(isOpen = false) {
     mockGetGenerationProgress.mockResolvedValueOnce({ status: 'failed', error: 'GenerationFailed' })
-    render(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
-    fireEvent.click(screen.getByText('New Variation'))
-    await waitFor(() => expect(mockStartGeneration).toHaveBeenCalled())
+    render(<IteratePanel image={IMAGE} isOpen={isOpen} onClose={onClose} isOwner={true} />)
+    fireEvent.click(isOpen ? screen.getByRole('button', { name: 'Generate' }) : screen.getByText('New Variation'))
+    await screen.findByText(/Generation failed/)
+  }
+
+  it('on failure shows inline error state', async () => {
+    await failGeneration()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+    expect(mockPush).not.toHaveBeenCalled()
   })
 
-  // Skipped: selector-based store mock cannot trigger re-renders; error dismissal UI is untestable without a live store.
-  it.skip('Back to image after New Variation failure dismisses error state', async () => {
-    mockGetGenerationProgress.mockResolvedValueOnce({ status: 'failed', error: 'GenerationFailed' })
-    render(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
-    fireEvent.click(screen.getByText('New Variation'))
-    await waitFor(() => expect(mockStartGeneration).toHaveBeenCalled())
-    // Verify clearIterateSession would be called on back-to-image
-    expect(mockClearIterateSession).not.toHaveBeenCalled()
+  it('Back to image after New Variation failure dismisses error state', async () => {
+    await failGeneration()
+    fireEvent.click(screen.getByText('Back to image'))
+    expect(screen.queryByText(/Generation failed/)).not.toBeInTheDocument()
+    expect(screen.getByText('New Variation')).toBeVisible()
+    expect(useStore.getState().iterateSession).toBeNull()
   })
 
   it('Back to image after iterate failure dismisses error and does not call onClose', async () => {
-    mockGetGenerationProgress.mockResolvedValueOnce({ status: 'failed', error: 'GenerationFailed' })
-    render(<IteratePanel image={IMAGE} isOpen={true} onOpen={onOpen} onClose={onClose} isOwner={true} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
-    await waitFor(() => expect(mockStartGeneration).toHaveBeenCalled())
+    await failGeneration(true)
+    fireEvent.click(screen.getByText('Back to image'))
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeVisible()
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  // Skipped: selector-based store mock cannot trigger re-renders; retry button is untestable without a live store.
-  it.skip('Retry re-fires the same startGeneration call', async () => {
-    mockGetGenerationProgress
-      .mockResolvedValueOnce({ status: 'failed', error: 'GenerationFailed' })
-      .mockResolvedValueOnce({ status: 'succeeded', percent: 100, result: { _id: 'newimg2' } })
-    render(<IteratePanel image={IMAGE} isOpen={false} onOpen={onOpen} isOwner={true} />)
-    fireEvent.click(screen.getByText('New Variation'))
-    await waitFor(() => expect(mockStartGeneration).toHaveBeenCalledTimes(1))
-    // Verify the error was caught and setIterateSession was called with error state
-    expect(mockSetIterateSession).toHaveBeenCalled()
+  it('Retry submits the same payload for a fresh generation', async () => {
+    await failGeneration()
+    mockStartGeneration.mockResolvedValueOnce({ job_id: 'job2' })
+    fireEvent.click(screen.getByText('Retry'))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/images/newimg1'))
+    expect(mockGetGenerationProgress).toHaveBeenLastCalledWith('job2')
+    expect(mockStartGeneration).toHaveBeenCalledTimes(2)
+    const [first, retry] = mockStartGeneration.mock.calls
+    expect(retry[0]).toEqual(first[0])
+    expect(retry[2]).not.toEqual(first[2])
   })
 })

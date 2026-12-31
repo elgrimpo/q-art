@@ -1,16 +1,11 @@
-"""
-E2E: Full generation flow — real Runware call, real S3 upload, real MongoDB write.
-
-Run: pytest api/tests/e2e/test_e2e_generate.py -v -c pytest-e2e.ini -s
-
-WARNING: This test costs one Runware render and writes to the production QART database.
-It cleans up after itself, but interrupting it mid-run will leave orphaned records.
-"""
+"""Opt-in billed Runware render with a disposable database and in-memory object storage."""
+import os
+from unittest.mock import AsyncMock, Mock
 import time
 import asyncio
 import httpx
 import pytest
-from api.controllers import runware_jobs
+from api.controllers import images_controller, runware_jobs
 from api.main import app
 from api.tests.e2e.conftest import mint_guest_jwt
 
@@ -49,17 +44,18 @@ async def _await_generation(client, job_id, headers, timeout_seconds=180.0):
 
 @pytest.mark.e2e
 @pytest.mark.runware
-async def test_generate_produces_scannable_image(mongo_db):
-    """
-    Full generation flow: real Runware call produces image, stored in S3 and MongoDB.
-
-    Steps:
-      1. Find the active Papercut style
-      2. Start generation as a guest user, poll until it completes
-      3. Assert response contains only the authorized preview route
-      4. Verify image document written to QART.images
-      5. Delete the image and generation job
-    """
+async def test_generate_produces_scannable_image(mongo_db, monkeypatch, request):
+    if not request.config.getoption("--run-paid-generation") or os.getenv("CI"):
+        pytest.fail("Paid generation was not authorized")
+    monkeypatch.setenv("RUNWARE_KEY", os.environ["QART_TEST_RUNWARE_KEY"])
+    storage = AsyncMock()
+    storage.__aenter__.return_value = storage
+    monkeypatch.setattr(images_controller, "s3_session", Mock(client=Mock(return_value=storage)))
+    await mongo_db.styles.insert_one({
+        "style_key": "Papercut", "title": "Papercut", "prompt": "layered paper",
+        "is_active": True, "version": 1, "sd_model": "colorful_v31_62333.safetensors",
+        "loras": [{"model_name": "Paper_quilling_88102", "strength": 0.6}],
+    })
     guest_id = f"guest_e2e_{int(time.time() * 1000)}"
     headers = {"Authorization": f"Bearer {mint_guest_jwt(guest_id)}"}
     image_id = None
@@ -73,7 +69,7 @@ async def test_generate_produces_scannable_image(mongo_db):
         async with _client() as client:
             start_resp = await client.post(
                 "/api/generate/start",
-                params={**GENERATE_PARAMS_BASE, "style_id": style_id},
+                json={**GENERATE_PARAMS_BASE, "style_id": style_id},
                 headers=headers,
                 timeout=30.0,
             )
@@ -98,6 +94,9 @@ async def test_generate_produces_scannable_image(mongo_db):
         assert db_doc["user_id"] == guest_id
         assert db_doc["image_url"].startswith("https://")
         assert db_doc["style_id"] == style_id
+        assert {call.args[1] for call in storage.upload_fileobj.await_args_list} == {
+            "test-originals", "test-previews",
+        }
 
     finally:
         if image_id:

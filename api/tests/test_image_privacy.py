@@ -112,7 +112,7 @@ async def test_sharing_withdrawal_and_preview_authorization(gallery, local_runwa
         response = await client.get(preview, headers=headers(viewer))
         assert response.content == b"png"
         assert response.headers["cache-control"] == "private, no-store"
-        storage.assert_awaited_with(image_id + ".png", "qrartimageswatermarked")
+        storage.assert_awaited_with(image_id + ".png", "test-previews")
     assert (await client.put(sharing, json={"is_shared": False}, headers=owner)).status_code == 200
     for path in (detail, preview):
         assert (await client.get(path)).status_code == 404

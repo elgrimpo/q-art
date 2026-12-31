@@ -29,7 +29,14 @@ jobs:
           node-version: '21'
           cache: npm
       - run: npm ci
-      - run: npm run test:frontend
+      - run: npm run test:frontend -- --runInBand --verbose
+      - run: node scripts/check-signing-boundary.mjs
+      - run: npm run next-build
+        env:
+          NEXT_PUBLIC_BACKEND_URL: http://127.0.0.1:8000
+          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_SECRET: build-only-placeholder
+          GOOGLE_CLIENT_ID: build-only-placeholder
 
   test-backend:
     name: Backend Tests
@@ -47,12 +54,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest api/tests/ -v -m "not e2e"
+        env:
+          QART_TEST_MONGO_PORT: "27017"
       - name: Run DB-backed e2e tests
         run: python -m pytest api/tests/e2e/ -v -m "e2e and not runware" --timeout=30
         env:
-          MONGO_URL: mongodb://localhost:27017
-          BACKEND_JWT_SECRET: ${{ secrets.BACKEND_JWT_SECRET }}
-          STRIPE_ENDPOINT_SECRET: ${{ secrets.STRIPE_ENDPOINT_SECRET }}
+          QART_TEST_MONGO_PORT: "27017"
 
   # Deployment is handled by Heroku's own GitHub integration (Automatic deploys
   # from master), so there is no deploy job here. A previous akhileshns/heroku-deploy

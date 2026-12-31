@@ -1,19 +1,4 @@
-"""
-E2E: Stripe unlock webhook flow — test-mode signature, real DB write, idempotency.
-
-Run: pytest api/tests/e2e/test_e2e_payment.py -v -c pytest-e2e.ini -s
-
-Requires: STRIPE_ENDPOINT_SECRET in .env (use the test-mode webhook secret from
-the Stripe dashboard → Developers → Webhooks → your endpoint).
-
-QRAI-53 pay-per-result model: the webhook no longer grants credits. On
-`checkout.session.completed` it reads `metadata.image_id` and sets
-`unlock_pending=True` on the image doc as a best-effort backstop (the primary
-unlock path is the sync verify-and-upscale call when the user returns from
-Stripe). The handler always returns 200 so Stripe does not retry indefinitely.
-
-The test seeds a real image doc in QART.images and deletes it in a finally block.
-"""
+"""Stripe webhook integration with a dummy signature and disposable MongoDB."""
 import hashlib
 import hmac
 import json

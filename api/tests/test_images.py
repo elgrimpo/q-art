@@ -94,8 +94,8 @@ async def test_delete_image_removes_from_s3_and_mongo(mock_images, mock_db, mock
 
     assert mock_s3_client.delete_object.call_count == 2
     bucket_names = {c.kwargs["Bucket"] for c in mock_s3_client.delete_object.call_args_list}
-    assert "qrartimages" in bucket_names
-    assert "qrartimageswatermarked" in bucket_names
+    assert "test-originals" in bucket_names
+    assert "test-previews" in bucket_names
     mock_collection.delete_one.assert_called_once()
     assert result == {"message": "Image and document deleted successfully"}
 
