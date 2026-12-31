@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 
 # App imports
 from api.utils.utils import createImagesFilterQuery, prepare_doc
+from api.utils.image_storage import hd_object_key
 
 
 load_dotenv()
@@ -161,6 +162,10 @@ async def update_image(document_id, update_data):
 def public_image(image):
     result = dict(image)
     result["_id"] = str(result["_id"])
+    for field in (
+        "hd_lease", "hd_lease_until", "hd_task_id", "hd_started_at", "hd_submitted", "hd_cost", "deleting",
+    ):
+        result.pop(field, None)
     if not result.get("unlocked"):
         result.pop("image_url", None)
     return result
@@ -270,6 +275,17 @@ async def delete_image(id: str, user_id: str, is_admin: bool = False):
         if image.get("user_id") != user_id and not is_admin:
             raise HTTPException(status_code=403, detail="Not authorized to delete this image")
 
+        # Reserve deletion against an overlapping paid export. A failed delete can retry.
+        reserved = await images.find_one_and_update(
+            {"_id": object_id, "user_id": image.get("user_id"), "$or": [
+                {"hd_lease_until": {"$exists": False}}, {"hd_lease_until": {"$lte": datetime.utcnow()}},
+            ]},
+            {"$set": {"deleting": True}},
+            return_document=True,
+        )
+        if not reserved:
+            raise HTTPException(409, "This image is being prepared. Please try again.")
+
         # --------------------------- DELETE IMAGE FROM S3 --------------------------- #
         try:
             # Create an aioboto3 client
@@ -278,10 +294,15 @@ async def delete_image(id: str, user_id: str, is_admin: bool = False):
                 aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
                 aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
             ) as s3_client:
-                await asyncio.gather(
+                removals = [
                     s3_client.delete_object(Bucket=s3_bucket_name, Key=object_name),
                     s3_client.delete_object(Bucket=s3_bucket_watermarked_name, Key=object_name),
-                )
+                ]
+                if reserved.get("hd_task_id"):
+                    removals.append(s3_client.delete_object(
+                        Bucket=s3_bucket_name, Key=hd_object_key(str(object_id), reserved["hd_task_id"]),
+                    ))
+                await asyncio.gather(*removals)
         except Exception:
             # Handle S3 deletion error
             raise HTTPException(status_code=500, detail="S3 deletion failed")

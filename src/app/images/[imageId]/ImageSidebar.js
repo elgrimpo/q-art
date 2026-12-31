@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   List,
   ListItemText,
@@ -124,9 +124,11 @@ export default function ImageSidebar({
   const isAdmin = !!user?.is_admin;
   const isGuestUser = !user?._id || user?.is_guest;
 
-  const [stripeSessionId, setStripeSessionId] = useState(null);
+  const [stripeReturn, setStripeReturn] = useState(null);
+  const stripeSessionId = stripeReturn?.imageId === image?._id ? stripeReturn?.sessionId : null;
   const [justGenerated, setJustGenerated] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
+  const [unlockingImageId, setUnlockingImageId] = useState(null);
+  const unlocking = unlockingImageId === image?._id;
   const [currentImage, setCurrentImage] = useState(image);
   const [promptCopied, setPromptCopied] = useState(false);
   const [iterateOpen, setIterateOpen] = useState(false);
@@ -146,7 +148,7 @@ export default function ImageSidebar({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("stripe_session_id");
-    setStripeSessionId(sessionId);
+    setStripeReturn(sessionId && { imageId: image?._id, sessionId });
     setJustGenerated(params.get("justGenerated") === "true");
 
     if (params.get("canceled") === "true" && currentImage?._id) {
@@ -160,24 +162,39 @@ export default function ImageSidebar({
         catch { /* ignore */ }
       }
     }
+  }, [image?._id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (currentImage?.unlocked) return;
-    const shouldUnlock = sessionId || currentImage?.unlock_pending;
-    if (!shouldUnlock) return;
+  const pendingUnlock = isOwner && currentImage?._id === image?._id &&
+    !!(stripeSessionId || currentImage?.unlock_pending);
+  const unlockInFlight = useRef(null);
+  const prepareHd = async () => {
+    const imageId = currentImage?._id;
+    if (!pendingUnlock || currentImage?.unlocked || unlockInFlight.current === imageId) return;
+    unlockInFlight.current = imageId;
+    setUnlockingImageId(imageId);
+    try {
+      const updatedImage = await unlockImage(imageId, stripeSessionId);
+      trackUnlockRevenue(imageId, currentImage.generation_job_id);
+      setCurrentImage((shown) => shown?._id === imageId ? updatedImage : shown);
+      router.refresh();
+    } catch {
+      trackCreatorEvent(EVENTS.PURCHASE_FAILED, { ...creatorImageProperties(currentImage), stage: "fulfillment" });
+      openAlert("error", "HD image preparation is pending. Please try again.");
+    } finally {
+      if (unlockInFlight.current === imageId) {
+        unlockInFlight.current = null;
+        setUnlockingImageId(null);
+      }
+    }
+  };
 
-    setUnlocking(true);
-    unlockImage(currentImage._id, sessionId)
-      .then((updatedImage) => {
-        trackUnlockRevenue(currentImage._id, currentImage.generation_job_id);
-        setCurrentImage(updatedImage);
-        router.refresh();
-      })
-      .catch(() => {
-        trackCreatorEvent(EVENTS.PURCHASE_FAILED, { ...creatorImageProperties(currentImage), stage: "fulfillment" });
-        openAlert("error", "Image preparation failed — please try again or contact support.");
-      })
-      .finally(() => setUnlocking(false));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    prepareHd();
+  }, [image?._id, pendingUnlock, stripeSessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unlockAction = pendingUnlock ? (
+    <Button variant="contained" onClick={prepareHd}>Retry HD preparation</Button>
+  ) : <UnlockButton image={currentImage} isAdmin={isAdmin} />;
 
   if (justGenerated && isGuestUser) {
     return <GuestSignupPrompt />;
@@ -376,13 +393,13 @@ export default function ImageSidebar({
                       <DoneIcon /><Typography>Unlock once, download forever</Typography>
                     </Stack>
                   </Stack>
-                  <UnlockButton image={currentImage} isAdmin={isAdmin} />
+                  {unlockAction}
                 </>
               )}
               {unlocking && (
                 <>
                   <Typography variant="h5" color="text.secondary" sx={{ mb: 1.5 }}>
-                    HD Image Unlocked!
+                    Preparing HD image
                   </Typography>
                   <Button variant="contained" color="secondary" disabled
                     startIcon={<CircularProgress size={16} color="inherit" />}>
@@ -620,14 +637,14 @@ export default function ImageSidebar({
                     Watermark removed · print-ready PNG · scans on every reader.
                   </Typography>
                   <Box sx={{ mt: 2.25 }}>
-                    <UnlockButton image={currentImage} isAdmin={isAdmin} />
+                    {unlockAction}
                   </Box>
                 </>
               )}
               {unlocking && (
                 <>
                   <Typography variant="h3" sx={{ fontSize: "24px", color: "background.default", lineHeight: 1.12, mb: 0.75 }}>
-                    HD Image Unlocked!
+                    Preparing HD image
                   </Typography>
                   <Button
                     variant="contained"

@@ -293,6 +293,9 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
         job_id = first.json()["job_id"]
         progress_url = "/api/generate/progress/" + job_id
         await asyncio.wait_for(submitted.wait(), 5)
+        monkeypatch.setenv("QART_PREVIEWS_PAUSED", "1")
+        assert (await app.post("/api/generate/start", json=payload)).status_code == 503
+        assert (await app.post("/api/generate/start", json=payload, headers=headers)).json() == first.json()
         complete.set()
         await asyncio.wait_for(saving.wait(), 5)
         preview_url = "/api/generate/preview/" + job_id

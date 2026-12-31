@@ -158,6 +158,8 @@ async def generate_start_endpoint(
     replay = await runware_jobs.find_replay(owner, key)
     if replay:
         return {"job_id": replay["_id"]}
+    if os.getenv("QART_PREVIEWS_PAUSED") == "1":
+        raise HTTPException(503, "New previews are temporarily paused")
     style = await get_style(style_id)
     plan = plan_runware(style)
     if seed == -1:

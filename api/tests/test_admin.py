@@ -25,7 +25,7 @@ async def test_admin_download_already_unlocked_serves_existing_s3_file(mock_imag
 
     response = await admin_download_image(FAKE_IMAGE_ID)
 
-    mock_download.assert_called_once_with(FAKE_IMAGE_ID)
+    mock_download.assert_called_once_with(f"{FAKE_IMAGE_ID}.png")
     assert response.media_type == "image/png"
     assert "attachment" in response.headers["Content-Disposition"]
 
@@ -39,7 +39,7 @@ async def test_admin_download_not_unlocked_serves_existing_s3_file_without_upsca
 
     response = await admin_download_image(FAKE_IMAGE_ID)
 
-    mock_download.assert_called_once_with(FAKE_IMAGE_ID)
+    mock_download.assert_called_once_with(f"{FAKE_IMAGE_ID}.png")
     assert response.media_type == "image/png"
 
 

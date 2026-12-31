@@ -40,6 +40,7 @@ def _build_checkout_event(image_id: str, user_id: str) -> dict:
         "data": {
             "object": {
                 "client_reference_id": user_id,
+                "payment_status": "paid",
                 "metadata": {"image_id": image_id},
                 "payment_intent": f"pi_e2e_test_{int(time.time() * 1000)}",
                 "created": int(time.time()),

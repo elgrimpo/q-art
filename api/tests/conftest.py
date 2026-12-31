@@ -3,7 +3,6 @@ import os
 # Must be set before any module-level code in the controllers runs,
 # since those modules read env vars at import time.
 os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
-os.environ.setdefault("FAL_KEY", "test-fal-key")
 os.environ.setdefault("SESSION_SECRET_KEY", "test-session-secret")
 os.environ.setdefault("S3_URL", "https://test.s3.amazonaws.com")
 os.environ.setdefault("AWS_ACCESS_KEY_ID", "test-access-key-id")

@@ -31,24 +31,27 @@ const GIF_URL =
 const GENERATION_ERRORS = new Set(["GenerationFailed", "InsufficientCredits"]);
 const isGenerationFailure = (err) => GENERATION_ERRORS.has(err?.message);
 
+function resolveSourceStyle(image) {
+  const available = styles.filter((style) => style.id !== RANDOM_STYLE_ID);
+  return available.find((style) => style.id === image?.style_id) ??
+    available.find((style) => style.title === image?.style_title);
+}
+
 function initFormValues(image, isOwner = true) {
   const img = image ?? {};
-  const sourceStyle =
-    styles.find((s) => s.id === img.style_id) ??
-    styles.find((s) => s.title === img.style_title) ??
-    styles[0];
+  const sourceStyle = resolveSourceStyle(img);
   return {
     website: isOwner ? (img.content ?? "") : "",
     prompt: img.prompt ?? "",
-    style_id: sourceStyle.id,
-    style_title: sourceStyle.title,
+    style_id: sourceStyle?.id ?? "",
+    style_title: sourceStyle?.title ?? "",
     qr_weight: img.qr_weight ?? 0,
   };
 }
 
 export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGeneratingChange, isOwner = true }) {
   const router = useRouter();
-  const originalStyleTitle = useRef(image?.style_title ?? "");
+  const sourceStyle = resolveSourceStyle(image);
 
   const iterateSession = useStore((s) => s.iterateSession);
   const setIterateSession = useStore((s) => s.setIterateSession);
@@ -98,10 +101,6 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
 
   const buildPayload = (trigger) => {
     if (trigger === "newVariation") {
-      const sourceStyle =
-        styles.find((s) => s.id === image.style_id) ??
-        styles.find((s) => s.title === image.style_title) ??
-        styles[0];
       return {
         website: image.content ?? "",
         prompt: image.prompt ?? "",
@@ -122,7 +121,7 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
       style_title = resolved.title;
     }
 
-    const seed = style_title !== originalStyleTitle.current ? -1 : image.seed;
+    const seed = style_id === sourceStyle?.id ? image.seed : -1;
 
     return {
       website: formValues.website,
@@ -188,6 +187,7 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
   const handleBackToImage = () => clearIterateSession();
 
   const isFormValid =
+    Boolean(formValues.style_id) &&
     formValues.prompt.trim().length > 0 &&
     (isOwner || formValues.website.trim().length > 0);
 
@@ -269,7 +269,7 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
       {/* DEFAULT PANEL */}
       {!isOpen && !isActive && (
         <Stack spacing={2}>
-          {isOwner && (
+          {isOwner && sourceStyle && (
             <Box
               onClick={() => handleGenerate("newVariation")}
               sx={{
@@ -361,6 +361,11 @@ export default function IteratePanel({ image = {}, isOpen, onOpen, onClose, onGe
               </Box>
             </Box>
 
+            {!sourceStyle && (
+              <Typography variant="body2" sx={{ mb: 2 }}>
+                Choose a style to generate a version of this image.
+              </Typography>
+            )}
             <GenerationFormFields
               values={formValues}
               onFieldChange={(e) =>

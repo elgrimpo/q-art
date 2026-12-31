@@ -27,6 +27,7 @@ def _unlock_event(image_id=FAKE_IMAGE_ID, user_id=FAKE_USER_ID, payment_intent=F
         "data": {
             "object": {
                 "client_reference_id": user_id,
+                "payment_status": "paid",
                 "amount_total": 399,
                 "metadata": {"image_id": image_id},
                 "payment_intent": payment_intent,
@@ -42,6 +43,7 @@ def _unlock_event(image_id=FAKE_IMAGE_ID, user_id=FAKE_USER_ID, payment_intent=F
 def checkout_image(monkeypatch):
     from api.controllers import payment_controller
 
+    monkeypatch.setenv("FAL_KEY", "test-fal-key")
     collection = MagicMock()
     collection.find_one = AsyncMock(return_value={
         "user_id": FAKE_USER_ID, "image_url": "https://example.com/original.png",
@@ -98,6 +100,15 @@ async def test_checkout_rejects_before_stripe(mock_create, checkout_image, failu
     mock_create.assert_not_called()
 
 
+@patch("api.controllers.payment_controller.stripe.checkout.Session.create")
+async def test_checkout_paused_prevents_new_charge(mock_create, checkout_image, monkeypatch):
+    monkeypatch.setenv("QART_HD_PROVIDER", "paused")
+    with pytest.raises(HTTPException) as exc:
+        await create_unlock_checkout_session(FAKE_IMAGE_ID, FAKE_USER_ID)
+    assert exc.value.status_code == 503
+    mock_create.assert_not_called()
+
+
 # --- stripe_webhook (signature) ---
 
 @patch("stripe.Webhook.construct_event",
@@ -115,7 +126,7 @@ async def test_webhook_invalid_signature_returns_400(mock_construct):
 async def test_webhook_unlock_event_calls_mark_unlock_paid(mock_construct, mock_mark):
     mock_construct.return_value = _unlock_event(image_id=FAKE_IMAGE_ID)
     await stripe_webhook(_mock_request(), "valid-sig")
-    mock_mark.assert_called_once_with(FAKE_IMAGE_ID)
+    mock_mark.assert_awaited_once_with(FAKE_IMAGE_ID)
 
 
 @patch("api.controllers.payment_controller.mark_image_unlock_paid", new_callable=AsyncMock)

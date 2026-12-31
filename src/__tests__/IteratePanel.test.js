@@ -114,6 +114,14 @@ describe('form panel — owner', () => {
     expect(screen.getByRole('button', { name: 'Generate' })).toBeInTheDocument()
   })
 
+  it('requires a style choice when the historical style has no current recipe', () => {
+    const historical = { ...IMAGE, style_id: 'retired-style', style_title: 'Retired style' }
+    render(<IteratePanel image={historical} isOpen={true} isOwner={true} />)
+    expect(screen.getByText(/choose a style/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled()
+    expect(mockStartGeneration).not.toHaveBeenCalled()
+  })
+
   it('URL field is disabled and pre-filled with image.content', () => {
     render(
       <IteratePanel image={IMAGE} isOpen={true} onOpen={onOpen} onClose={onClose} isOwner={true} />

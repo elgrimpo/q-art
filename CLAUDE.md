@@ -10,7 +10,7 @@ AI-powered QR code art generator. Takes a URL + text prompt and produces a scann
 |---|---|
 | Frontend | Next.js 14 (App Router), React 18, MUI v5, Zustand, next-auth |
 | Backend | FastAPI, Motor (async MongoDB), aioboto3 (S3) |
-| AI | Runware SD 1.5 + ControlNet for generation, fal.ai ESRGAN for paid unlocks |
+| AI | Runware SD 1.5 + ControlNet for previews and Runware Real-ESRGAN for HD when enabled |
 | DB | MongoDB Atlas, database: `QART`, collections: `users`, `images` |
 | Storage | AWS S3: `qrartimages` (originals), `qrartimageswatermarked` |
 | Payments | Stripe (checkout + webhooks) |
@@ -34,7 +34,7 @@ Required keys (see `.env` for values):
 - `MONGO_URL` — MongoDB Atlas connection string
 - `SESSION_SECRET_KEY` — Starlette session middleware
 - `RUNWARE_KEY` — Runware API key for image generation. `RUNWARE_API_KEY` is also accepted.
-- `FAL_KEY` — fal.ai API key for paid unlock upscaling.
+- `QART_HD_PROVIDER` selects `runware`, `fal` (the staged default), or `paused`. `FAL_KEY` is used by the fal HD route. See [the cutover runbook](docs/qrcod-24-runware-cutover.md).
 - `S3_URL` — S3 base URL
 - `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`
 - `STRIPE_API_KEY` / `STRIPE_ENDPOINT_SECRET` — Stripe secret key + webhook signing secret

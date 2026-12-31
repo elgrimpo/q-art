@@ -10,6 +10,7 @@ from bson.errors import InvalidId
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
+from api.utils.image_storage import hd_object_key
 from api.controllers.images_controller import update_image  # imported for tests that assert it's NOT called
 
 logger = logging.getLogger(__name__)
@@ -24,13 +25,13 @@ S3_BUCKET = "qrartimages"
 s3_session = aioboto3.Session()
 
 
-async def _download_from_s3(image_id: str) -> bytes:
+async def _download_from_s3(object_key: str) -> bytes:
     async with s3_session.client(
         "s3",
         aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
         aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
     ) as s3_client:
-        response = await s3_client.get_object(Bucket=S3_BUCKET, Key=f"{image_id}.png")
+        response = await s3_client.get_object(Bucket=S3_BUCKET, Key=object_key)
         return await response["Body"].read()
 
 
@@ -44,7 +45,7 @@ async def admin_download_image(image_id: str) -> StreamingResponse:
     if not image:
         raise HTTPException(status_code=404, detail="Image not found")
 
-    return await _original_download(image_id)
+    return await _original_download(image_id, image)
 
 
 async def download_unlocked_image(image_id: str, user_id: str) -> StreamingResponse:
@@ -53,19 +54,19 @@ async def download_unlocked_image(image_id: str, user_id: str) -> StreamingRespo
     except (InvalidId, TypeError):
         raise HTTPException(status_code=404, detail="Image not found") from None
     image = await images.find_one(
-        {"_id": object_id, "user_id": user_id, "unlocked": True}, projection={"_id": 1},
+        {"_id": object_id, "user_id": user_id, "unlocked": True}, projection={"_id": 1, "hd_version": 1, "hd_task_id": 1},
     )
     if not image:
         raise HTTPException(status_code=404, detail="Unlocked image not found")
-    return await _original_download(str(object_id))
+    return await _original_download(str(object_id), image)
 
 
-async def _original_download(image_id: str) -> StreamingResponse:
-    # unlock_image() overwrites the same S3 key in place (768px original -> 2048px
-    # upscale), so this key always holds a valid file regardless of unlock state.
-    # No need to run the paid-tier upscale just to serve an admin download (QRAI-131).
+async def _original_download(image_id: str, image: dict) -> StreamingResponse:
+    object_key = f"{image_id}.png"
+    if image.get("hd_version") == 1:
+        object_key = hd_object_key(image_id, image["hd_task_id"])
     try:
-        image_bytes = await _download_from_s3(image_id)
+        image_bytes = await _download_from_s3(object_key)
     except Exception:
         logger.error("Original download failed for image %s", image_id, exc_info=True)
         raise HTTPException(status_code=500, detail="Image download failed — please try again")

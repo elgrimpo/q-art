@@ -57,12 +57,12 @@ def _read_recipe(style):
     return recipe, hashlib.sha256(raw).hexdigest()
 
 
-def _api_key():
+def runware_api_key():
     return os.getenv("RUNWARE_KEY", "").strip() or os.getenv("RUNWARE_API_KEY", "").strip()
 
 
 def plan_runware(style):
-    if not _api_key():
+    if not runware_api_key():
         raise HTTPException(503, "Generation provider unavailable")
     try:
         recipe, release = _read_recipe(style)
@@ -156,17 +156,20 @@ def _parse_png(row, task):
 
 
 class RunwareRender:
+    max_result_bytes = MAX_RESULT_BYTES
+    parse_result = staticmethod(_parse_png)
+
     def __init__(self, client=None):
         self.owns_client = client is None
         self.client = client or httpx.AsyncClient(
-            headers={"Authorization": "Bearer " + _api_key()},
+            headers={"Authorization": "Bearer " + runware_api_key()},
             timeout=httpx.Timeout(15, connect=5),
             trust_env=False,
         )
 
-    async def _send(self, task, *, poll=False):
+    async def _send(self, task, *, poll=False, acknowledge=False):
         body = json.dumps([task]).encode()
-        if len(body) > MAX_RESULT_BYTES:
+        if len(body) > self.max_result_bytes:
             raise RunwareError("Runware request too large")
         try:
             async with self.client.stream(
@@ -178,7 +181,7 @@ class RunwareRender:
                     raise RunwareError("Runware denied the request")
                 result = bytearray()
                 async for chunk in response.aiter_bytes(chunk_size=65536):
-                    if len(result) + len(chunk) > MAX_RESULT_BYTES:
+                    if len(result) + len(chunk) > self.max_result_bytes:
                         raise RunwareError("Runware response too large")
                     result.extend(chunk)
                 status = response.status_code
@@ -194,11 +197,13 @@ class RunwareRender:
             raise RunwareError("Runware returned an invalid task response") from None
         if poll and row.get("code") in ("taskNotFound", "invalidTaskUUID"):
             return None
+        if acknowledge and row.get("code") == "conflictTaskUUID":
+            return {"status": "queued"}
         if status >= 400 or row.get("status") == "error" or row.get("code"):
             raise RunwareError("Runware rejected or failed the task")
-        if row.get("status") in ("processing", "queued") or (
+        if not acknowledge and (row.get("status") in ("processing", "queued") or (
             not poll and row.get("status") is None and "imageBase64Data" not in row
-        ):
+        )):
             return None
         return row
 
@@ -216,14 +221,14 @@ class RunwareRender:
 
     async def retrieve(self):
         if self.result is not None:
-            return _parse_png(self.result, self.task)
+            return self.parse_result(self.result, self.task)
         delay = 1
         poll = {"taskType": "getResponse", "taskUUID": self.task["taskUUID"]}
         while True:
             await asyncio.sleep(delay)
             row = await self._send(poll, poll=True)
             if row is not None:
-                return _parse_png(row, self.task)
+                return self.parse_result(row, self.task)
             delay = min(delay * 2, 8)
 
     async def cancel(self):

@@ -58,6 +58,8 @@ async def test_unlock_success_via_stripe_session(
     mock_s3_client = _mock_s3(mock_s3)
 
     # _run_upscale returns (bytes, width, height)
+    mock_images.find_one_and_update = AsyncMock(return_value=_image_doc())
+    mock_images.update_one = AsyncMock()
     mock_run_upscale.return_value = (b"fake-png-bytes", 2048, 2048)
 
     unlocked_doc = {**_image_doc(unlocked=True), "_id": FAKE_IMAGE_ID, "width": 2048, "height": 2048}
@@ -127,6 +129,8 @@ async def test_unlock_via_pending_flag_no_session_id(
     mock_images.find_one = AsyncMock(return_value=_image_doc(unlock_pending=True))
     _mock_s3(mock_s3)
 
+    mock_images.find_one_and_update = AsyncMock(return_value=_image_doc())
+    mock_images.update_one = AsyncMock()
     mock_run_upscale.return_value = (b"fake-png-bytes", 2048, 2048)
     unlocked_doc = {**_image_doc(unlocked=True), "_id": FAKE_IMAGE_ID, "width": 2048, "height": 2048}
     mock_update_image.return_value = unlocked_doc
@@ -180,6 +184,8 @@ async def test_unlock_update_image_failure_raises_500(
     mock_stripe.checkout.Session.retrieve.return_value = _stripe_session()
     _mock_s3(mock_s3)
 
+    mock_images.find_one_and_update = AsyncMock(return_value=_image_doc())
+    mock_images.update_one = AsyncMock()
     mock_run_upscale.return_value = (b"fake-png-bytes", 2048, 2048)
     mock_update_image.return_value = {"message": "Error updating document: ..."}
 

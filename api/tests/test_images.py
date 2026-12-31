@@ -89,6 +89,7 @@ async def test_delete_image_removes_from_s3_and_mongo(mock_images, mock_db, mock
     mock_collection.delete_one = AsyncMock(return_value=MagicMock(deleted_count=1))
     mock_db.__getitem__ = MagicMock(return_value=mock_collection)
 
+    mock_images.find_one_and_update = AsyncMock(return_value=mock_images.find_one.return_value)
     result = await delete_image(FAKE_IMAGE_ID, FAKE_USER_ID)
 
     assert mock_s3_client.delete_object.call_count == 2
@@ -135,6 +136,7 @@ async def test_delete_image_allows_owner(mock_s3_session, mock_images, mock_db):
     delete_result = MagicMock(deleted_count=1)
     mock_db.__getitem__.return_value.delete_one = AsyncMock(return_value=delete_result)
 
+    mock_images.find_one_and_update = AsyncMock(return_value=mock_images.find_one.return_value)
     result = await delete_image(FAKE_IMAGE_ID, FAKE_USER_ID)
 
     assert result == {"message": "Image and document deleted successfully"}
@@ -286,6 +288,7 @@ async def test_delete_image_admin_can_delete_others_image(mock_s3_session, mock_
     delete_result = MagicMock(deleted_count=1)
     mock_db.__getitem__.return_value.delete_one = AsyncMock(return_value=delete_result)
 
+    mock_images.find_one_and_update = AsyncMock(return_value=mock_images.find_one.return_value)
     result = await delete_image(FAKE_IMAGE_ID, FAKE_USER_ID, is_admin=True)
 
     assert result == {"message": "Image and document deleted successfully"}

@@ -1,7 +1,7 @@
 # QR Code Generator using generative AI
 
 ## Description
-Q-Art is a QR Code generator that uses a website and user prompts as input and generates QR Art using Generative AI. The application utilizes the [Stable Diffusion Webui API](https://github.com/Mikubill/sd-webui-controlnet) to generate images based on a QR Code image, user prompts as well as additional parameters (Image quality, QR code weight).
+Q-Art is a QR Code generator that uses a website and user prompts as input and generates QR Art using Generative AI. It uses Runware to generate images from QR guides, prompts and style settings.
 
 ## Architecture
 
@@ -25,4 +25,7 @@ The application is built using:
 
 Set `RUNWARE_KEY` in the local `.env` or in the Heroku config. The backend also
 accepts `RUNWARE_API_KEY`. Generation uses the bundled Runware recipes in
-`api/config/runware-recipes.json`. Keep `FAL_KEY` configured for paid unlock upscaling.
+`api/config/runware-recipes.json`. Set `QART_HD_PROVIDER=runware` to run both
+previews and paid HD exports with Runware credentials alone. The existing fal
+HD route is the default during staged verification. See the
+[Runware cutover runbook](docs/qrcod-24-runware-cutover.md).

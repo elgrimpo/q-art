@@ -122,7 +122,7 @@ async def test_download_requires_an_unlocked_image_for_the_requester(monkeypatch
     download.assert_not_awaited()
 
     result = await download_unlocked_image(str(image_id), "owner")
-    lookup.assert_awaited_with({"_id": image_id, "user_id": "owner", "unlocked": True}, projection={"_id": 1})
+    lookup.assert_awaited_with({"_id": image_id, "user_id": "owner", "unlocked": True}, projection={"_id": 1, "hd_version": 1, "hd_task_id": 1})
     assert result.media_type == "image/png"
     assert result.headers["Cache-Control"] == "private, no-store"
-    download.assert_awaited_once_with(str(image_id))
+    download.assert_awaited_once_with(f"{image_id}.png")

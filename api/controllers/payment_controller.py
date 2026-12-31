@@ -11,6 +11,7 @@ import motor.motor_asyncio as motor
 import certifi
 
 from api.controllers.images_controller import require_checkout_original, require_saved_variants
+from api.controllers.runware_render import runware_api_key
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -29,8 +30,13 @@ _images = _db.get_collection("images")
 async def mark_image_unlock_paid(image_id: str):
     """Webhook backstop: mark the image so the frontend can retry unlock without a session ID."""
     try:
+        object_id = ObjectId(image_id)
+    except (InvalidId, TypeError):
+        return
+    query = {"_id": object_id, "unlocked": {"$ne": True}}
+    try:
         await _images.update_one(
-            {"_id": ObjectId(image_id)},
+            query,
             {"$set": {"unlock_pending": True}},
         )
     except Exception:
@@ -45,7 +51,7 @@ async def create_unlock_checkout_session(image_id: str, user_id: str):
         raise HTTPException(404, "Image not found") from None
     image_id = str(object_id)
     image = await _images.find_one(
-        {"_id": object_id},
+        {"_id": object_id, "deleting": {"$ne": True}},
         projection={"user_id": 1, "unlocked": 1, "unlock_pending": 1, "image_url": 1, "watermarked_image_url": 1},
     )
     if image is None:
@@ -55,6 +61,10 @@ async def create_unlock_checkout_session(image_id: str, user_id: str):
     if image.get("unlocked") or image.get("unlock_pending"):
         raise HTTPException(409, "This purchase has already been recorded")
     require_saved_variants(image)
+    provider = os.getenv("QART_HD_PROVIDER", "fal")
+    available = {"fal": os.getenv("FAL_KEY"), "runware": runware_api_key()}
+    if not available.get(provider):
+        raise HTTPException(503, "HD checkout is temporarily unavailable")
     await require_checkout_original(image_id)
     try:
         session = await asyncio.to_thread(
@@ -86,16 +96,10 @@ async def stripe_webhook(request, stripe_signature):
     except stripe.error.SignatureVerificationError:
         raise HTTPException(status_code=400, detail="Invalid signature")
 
-    if event["type"] == "checkout.session.completed":
+    if event["type"] in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
         session = event["data"]["object"]
         image_id = session.get("metadata", {}).get("image_id")
-        if image_id:
-            try:
-                await mark_image_unlock_paid(image_id)
-            except Exception:
-                # Log and continue — always return 200 so Stripe doesn't retry indefinitely.
-                # The unlock_pending flag is a best-effort backstop; the primary unlock path
-                # is the sync verify-and-upscale call when the user returns from Stripe.
-                logger.error("mark_image_unlock_paid failed in webhook for image %s", image_id, exc_info=True)
+        if image_id and session.get("payment_status") == "paid":
+            await mark_image_unlock_paid(image_id)
 
     return {"status": "ok"}

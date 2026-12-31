@@ -18,7 +18,7 @@ Async FastAPI app. See the repo-root `codebase/CLAUDE.md` for the overall archit
 - **DB is always `QART`; collections `users` and `images`.** Accessed as module globals `db`, `users`, `images`.
 - **Mongo `_id` handling:** controllers convert `ObjectId` → `str` before returning, because Pydantic models expose `id` via `Field(alias="_id")` with a `BeforeValidator(str)` (`PyObjectId`).
 - **Env vars actually used by the backend** (note: some names differ from older docs):
-  `MONGO_URL`, `SESSION_SECRET_KEY`, `RUNWARE_KEY`, `FAL_KEY`, `S3_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `STRIPE_API_KEY`, `STRIPE_ENDPOINT_SECRET`, `FRONTEND_URL`. (Stripe + frontend-url names corrected in SCRUM-49.)
+  `MONGO_URL`, `SESSION_SECRET_KEY`, `RUNWARE_KEY`, `QART_HD_PROVIDER`, `S3_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `STRIPE_API_KEY`, `STRIPE_ENDPOINT_SECRET`, `FRONTEND_URL`. (Stripe + frontend-url names corrected in SCRUM-49.)
 - **S3 buckets are hardcoded** in the controllers: `qrartimages` (originals) and `qrartimageswatermarked`. Region `us-west-1` is baked into the returned URL in `images_controller.upload_image_to_s3`.
 
 ## ⚠️ Security posture (important context for any change here)
