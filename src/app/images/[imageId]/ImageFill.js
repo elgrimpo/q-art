@@ -8,7 +8,11 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 
 export default function ImageFill({ image, sx, onPrev, onNext, topOverlay, maxHeight }) {
-  const imageUrl = image?.unlocked ? image?.image_url : image?.watermarked_image_url;
+  // Only the owner projection carries entitlement. The media endpoint
+  // independently verifies the session and purchase on every request.
+  const imageUrl = image?.unlocked && image?.user_id
+    ? `/api/images/download/${image._id}`
+    : image?.watermarked_image_url;
   const media = useRef(null);
   useEffect(() => {
     if (image?.unlocked) return undefined;

@@ -115,7 +115,9 @@ async def test_paid_hd_replays_after_storage_failure_and_preserves_downloads(mon
         assert result["unlocked"] is True
         task_id = calls[0][0]
         assert calls == [(task_id, b"original"), (task_id, None)]
-        assert result["image_url"].endswith(f"/hd/v1/{image_id}/{task_id}.png")
+        assert "image_url" not in result
+        stored = await documents.find_one({"_id": image_id})
+        assert stored["image_url"].endswith(f"/hd/v1/{image_id}/{task_id}.png")
         assert "hd_task_id" not in result
         assert objects[f"{image_id}.png"] == originals[f"{image_id}.png"]
 

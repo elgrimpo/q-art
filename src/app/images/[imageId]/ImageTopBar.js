@@ -23,10 +23,10 @@ import { isSquareImage } from "@/_utils/imageAspect";
 import AdminImageInfoDialog from "./AdminImageInfoDialog";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 
-export default function ImageTopBar({ image, user, customDeleteAction, customLikeAction, onBack, sx, backVariant = "text" }) {
+export default function ImageTopBar({ image, user, customDeleteAction, customLikeAction, onSharingChange, onBack, sx, backVariant = "text" }) {
   const router = useRouter();
   const { openAlert } = useStore();
-  const isOwner = user?._id === image?.user_id;
+  const isOwner = !!user?._id && user._id === image?.user_id;
   const isGuestUser = !user?._id || user?.is_guest;
   const isAdmin = !!user?.is_admin;
 
@@ -136,7 +136,17 @@ export default function ImageTopBar({ image, user, customDeleteAction, customLik
 
       <Box sx={{ display: "flex", gap: 1.25 }}>
         {!isGuestUser && <LikeButton image={image} user={user} customLikeAction={customLikeAction} />}
-        <ShareButton image={image} index={1} />
+        <ShareButton
+          image={image}
+          canManage={isOwner && !isGuestUser}
+          onSharingChange={(id, shared) => {
+            if (!shared) {
+              setFeatured(false);
+              setIsHero(false);
+            }
+            onSharingChange?.(id, shared);
+          }}
+        />
         {isOwner && (
           <DeleteButton image={image} customDeleteAction={customDeleteAction} />
         )}
@@ -163,7 +173,7 @@ export default function ImageTopBar({ image, user, customDeleteAction, customLik
               transformOrigin={{ vertical: "top", horizontal: "right" }}
               PaperProps={{ sx: { bgcolor: "background.paper", color: "text.primary", minWidth: 220 } }}
             >
-              <MenuItem onClick={handleBookmark}>
+              <MenuItem onClick={handleBookmark} disabled={!featured && !image?.is_shared}>
                 <ListItemIcon sx={{ color: featured ? "warning.main" : "primary.main" }}>
                   {featured ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderIcon fontSize="small" />}
                 </ListItemIcon>

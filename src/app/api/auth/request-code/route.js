@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServiceToken } from "@/_utils/backendAuth";
+import { getServiceToken } from "@/_utils/tokenSigning";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

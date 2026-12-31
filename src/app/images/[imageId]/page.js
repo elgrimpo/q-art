@@ -6,10 +6,16 @@ import { getImageById } from "@/_utils/ImagesUtils";
 import { getUserInfo } from "@/_utils/userUtils";
 import ImageDetailContent from "./ImageDetailContent";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }) {
   const { imageId } = params;
   const image = await getImageById(imageId);
 
+  if (!image.is_shared || !image.watermarked_image_url) {
+    return { title: "QR AI", robots: { index: false, follow: false } };
+  }
+  const preview = `/api/images/preview/${image._id}`;
   return {
     title: "QR AI",
     description: "Generate Art with QR Codes",
@@ -18,10 +24,10 @@ export async function generateMetadata({ params }) {
       card: "summary_large_image",
       title: "QR AI",
       description: "Generate Art with QR Codes",
-      images: [image?.watermarked_image_url],
+      images: [preview],
     },
     openGraph: {
-      images: [image?.watermarked_image_url],
+      images: [preview],
       title: "QR AI",
       description: "Generate Art with QR Codes",
       url: `https://www.qr-ai.co/images/${imageId}`,

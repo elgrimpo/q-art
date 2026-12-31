@@ -68,6 +68,8 @@ async def test_unlock_success_via_stripe_session(
     result = await unlock_image(FAKE_IMAGE_ID, FAKE_SESSION_ID, FAKE_USER_ID)
 
     assert result["unlocked"] is True
+    assert "image_url" not in result
+    assert result["watermarked_image_url"] == f"/api/images/preview/{FAKE_IMAGE_ID}"
     assert result["width"] == 2048
     mock_stripe.checkout.Session.retrieve.assert_called_once_with(FAKE_SESSION_ID)
     mock_s3_client.put_object.assert_called_once()
@@ -88,6 +90,8 @@ async def test_unlock_already_unlocked_returns_immediately(mock_images):
     result = await unlock_image(FAKE_IMAGE_ID, FAKE_SESSION_ID, FAKE_USER_ID)
 
     assert result["unlocked"] is True
+    assert "image_url" not in result
+    assert result["watermarked_image_url"] == f"/api/images/preview/{FAKE_IMAGE_ID}"
 
 
 @patch("api.controllers.unlock_controller.images")
@@ -138,6 +142,8 @@ async def test_unlock_via_pending_flag_no_session_id(
     result = await unlock_image(FAKE_IMAGE_ID, None, FAKE_USER_ID)
 
     assert result["unlocked"] is True
+    assert "image_url" not in result
+    assert result["watermarked_image_url"] == f"/api/images/preview/{FAKE_IMAGE_ID}"
 
 
 @patch("api.controllers.unlock_controller.images")

@@ -1,9 +1,9 @@
 /**
  * @jest-environment node
  */
-jest.mock('../_utils/backendAuth', () => ({ getServiceToken: jest.fn() }))
+jest.mock('../_utils/tokenSigning', () => ({ getServiceToken: jest.fn() }))
 
-import { getServiceToken } from '../_utils/backendAuth'
+import { getServiceToken } from '../_utils/tokenSigning'
 import { POST } from '../app/api/auth/request-code/route'
 
 beforeEach(() => {

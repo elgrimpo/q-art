@@ -107,6 +107,9 @@ export default function ImageModal({
           onBack={handleClose}
           onPrev={handlePrevious}
           onNext={handleNext}
+          onSharingChange={(id, shared) => setImages(prev => prev.map(item =>
+            item._id === id ? { ...item, is_shared: shared, ...(!shared && { featured: false, is_hero: false }) } : item
+          ))}
           customDeleteAction={customDeleteAction}
           customLikeAction={customLikeAction}
           fitHeight

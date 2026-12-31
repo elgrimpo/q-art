@@ -17,7 +17,7 @@ export default async function ExplorePage() {
         </Typography>
         <Typography sx={{ maxWidth: "65ch" }}>
           Browse featured QR codes made with QR AI. Open any design to see its
-          art style and the prompt behind it.
+          art style and watermarked preview.
         </Typography>
       </Box>
       <ExploreGallery initialImages={initialImages} />

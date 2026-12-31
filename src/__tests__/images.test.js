@@ -351,9 +351,9 @@ describe('getImageById', () => {
       ok: true,
       json: () => Promise.resolve({ _id: 'img_abc' }),
     })
-    await getImageById('img_abc')
+    await getImageById('507f1f77bcf86cd799439011')
     const [url] = fetch.mock.calls[0]
-    expect(url).toContain('/api/images/get/img_abc')
+    expect(url).toContain('/api/images/get/507f1f77bcf86cd799439011')
   })
 
   test('resolves with the image data', async () => {
@@ -362,7 +362,7 @@ describe('getImageById', () => {
       ok: true,
       json: () => Promise.resolve(fakeImage),
     })
-    const result = await getImageById('img_abc')
+    const result = await getImageById('507f1f77bcf86cd799439011')
     expect(result).toEqual(fakeImage)
   })
 
@@ -373,9 +373,8 @@ describe('getImageById', () => {
       status: 404,
       json: () => Promise.resolve({}),
     })
-    // notFound() is called inside the catch block when status === 404
     try {
-      await getImageById('missing_id')
+      await getImageById('507f1f77bcf86cd799439012')
     } catch (_) { /* expected */ }
     expect(notFound).toHaveBeenCalled()
   })

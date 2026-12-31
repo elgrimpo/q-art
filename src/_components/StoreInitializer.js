@@ -8,7 +8,7 @@ import { signIn, useSession } from "next-auth/react"
 export function StoreInitializer({ user, children }) {
     const { data: session } = useSession();
     const pathname = usePathname();
-    const isExplore = pathname === "/explore";
+    const silentGuest = pathname === "/explore" || pathname?.startsWith("/images/");
     // Public use-case pages stay open for first-time visitors. The sign-in
     // page already handles the guest session when a visitor opens Generate.
     const skipGuestRedirect = pathname?.startsWith("/use-cases/") || pathname === "/api/auth/signin";
@@ -17,20 +17,20 @@ export function StoreInitializer({ user, children }) {
         if (user?.needsAnonymousAuth) {
             if (skipGuestRedirect) return;
             signIn("anonymous", { 
-                callbackUrl: isExplore || pathname === "/generate" ? window.location.href : user.callbackUrl,
-                redirect: !isExplore
+                callbackUrl: silentGuest || pathname === "/generate" ? window.location.href : user.callbackUrl,
+                redirect: !silentGuest
             });
         } else {
             useStore.setState({ user });
         }
-    }, [user, pathname, skipGuestRedirect, isExplore]);
+    }, [user, pathname, skipGuestRedirect, silentGuest]);
 
-    // Explore establishes its guest session without a page reload.
+    // Public artwork establishes its guest session without a page reload.
     useEffect(() => {
-        if (session?.user && (!user || (isExplore && user.needsAnonymousAuth))) {
+        if (session?.user && (!user || (silentGuest && user.needsAnonymousAuth))) {
             useStore.setState({ user: session.user });
         }
-    }, [session, user, isExplore]);
+    }, [session, user, silentGuest]);
 
     return children;
 }

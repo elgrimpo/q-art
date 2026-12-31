@@ -56,7 +56,7 @@ async def test_generate_produces_scannable_image(mongo_db):
     Steps:
       1. Find the active Papercut style
       2. Start generation as a guest user, poll until it completes
-      3. Assert response contains image_url and watermarked_image_url
+      3. Assert response contains only the authorized preview route
       4. Verify image document written to QART.images
       5. Delete the image and generation job
     """
@@ -87,8 +87,7 @@ async def test_generate_produces_scannable_image(mongo_db):
 
         assert "image_url" not in data, "Locked response exposes its original"
         assert "watermarked_image_url" in data, "Response missing watermarked_image_url"
-        assert data["watermarked_image_url"].startswith("https://"), \
-            "watermarked_image_url is not an HTTPS URL"
+        assert data["watermarked_image_url"] == f"/api/images/preview/{data['_id']}"
 
         image_id = data.get("_id")
         assert image_id, "Response missing _id"

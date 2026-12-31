@@ -1,5 +1,5 @@
 # Libraries Imports
-from fastapi import HTTPException, Query
+from fastapi import HTTPException
 from dotenv import load_dotenv
 import requests as requests
 import os
@@ -159,103 +159,144 @@ async def update_image(document_id, update_data):
 # ---------------------------------------------------------------------------- #
 
 
-def public_image(image):
-    result = dict(image)
-    result["_id"] = str(result["_id"])
-    for field in (
-        "hd_lease", "hd_lease_until", "hd_task_id", "hd_started_at", "hd_submitted", "hd_cost", "deleting",
-    ):
-        result.pop(field, None)
-    if not result.get("unlocked"):
-        result.pop("image_url", None)
+# Publication is opt-in. Historical documents without is_shared stay private.
+PREVIEW = {"watermarked_image_url": {"$type": "string", "$ne": ""}}
+SHARED = {"is_shared": True, **PREVIEW}
+SAVED = {"$or": [
+    PREVIEW,
+    {"unlocked": True, "image_url": {"$type": "string", "$ne": ""}},
+]}
+PUBLIC_FIELDS = ("width", "height", "style_title", "is_hero", "scannability_score")
+OWNER_FIELDS = (
+    "user_id", "created_at", "prompt", "negative_prompt", "style_id", "content", "seed",
+    "qr_weight", "unlocked", "unlock_pending", "generation_job_id", "generation_entry_page",
+)
+ADMIN_FIELDS = ("featured", "created_at", "style_id", "hd_version", "hd_provider", "hd_model",
+                "sd_model", "steps", "query_type")
+
+
+def _fields(image, names):
+    return {key: image[key] for key in names if key in image}
+
+
+def public_image(image, viewer_id=None):
+    image_id = str(image["_id"])
+    likes = image.get("likes") or []
+    result = {
+        "_id": image_id, **_fields(image, PUBLIC_FIELDS),
+        "is_shared": image.get("is_shared") is True,
+        "likes_count": len(likes),
+        "liked_by_me": bool(viewer_id and any(like.get("userId") == viewer_id for like in likes)),
+    }
+    if image.get("watermarked_image_url"):
+        result["watermarked_image_url"] = f"/api/images/preview/{image_id}"
     return result
 
 
-PUBLISHED_IMAGE = {
-    "$or": [
-        {"watermarked_image_url": {"$type": "string", "$ne": ""}},
-        {"unlocked": True, "image_url": {"$type": "string", "$ne": ""}},
-    ],
-}
+def owner_image(image, *, is_admin=False):
+    result = {**public_image(image, image["user_id"]), **_fields(image, OWNER_FIELDS)}
+    if is_admin:
+        result.update(_fields(image, ADMIN_FIELDS))
+    return result
 
 
-async def get_image(id):
-    try:
-        object_id = ObjectId(id)
-
-        # Query DB for image._id
-        image = await db["images"].find_one({"_id": object_id, **PUBLISHED_IMAGE})
-
-        if not image:
-            raise HTTPException(status_code=404, detail=f"Image with id {id} not found")
-
-        return public_image(image)
-
-    except HTTPException as http_exception:
-        raise http_exception
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+def admin_image(image, viewer_id=None):
+    return {**public_image(image, viewer_id), **_fields(image, ADMIN_FIELDS)}
 
 
-# ---------------------------------------------------------------------------- #
-#                                  GET IMAGES                                  #
-# ---------------------------------------------------------------------------- 
+def _object_id(value):
+    if not ObjectId.is_valid(value):
+        raise HTTPException(404, "Image not found")
+    return ObjectId(value)
+
+
+def _visible_to(viewer):
+    # A prior purchase without a watermark is still downloadable by its owner.
+    if viewer and viewer.get("is_admin"):
+        return SAVED
+    if viewer:
+        return {"$or": [SHARED, {"user_id": viewer["user_id"], **SAVED}]}
+    return SHARED
+
+
+async def preview_object_key(id, viewer):
+    query = {"_id": _object_id(id), **_visible_to(viewer), **PREVIEW}
+    record = await db["images"].find_one(query, projection={"_id": 1})
+    if not record:
+        raise HTTPException(404, "Preview not found")
+    return f'{record["_id"]}.png'
+
+
+async def get_image(id, viewer=None):
+    image = await db["images"].find_one({"_id": _object_id(id), **_visible_to(viewer)})
+    if not image:
+        raise HTTPException(404, "Image not found")
+    if viewer and image.get("user_id") == viewer["user_id"]:
+        return owner_image(image, is_admin=viewer.get("is_admin"))
+    if viewer and viewer.get("is_admin"):
+        return admin_image(image, viewer["user_id"])
+    return public_image(image, viewer and viewer["user_id"])
+
+
+async def set_sharing(id, user_id, shared):
+    query = {"_id": _object_id(id), "user_id": user_id}
+    changes = {"is_shared": shared, "sharing_updated_at": datetime.utcnow()}
+    if shared:
+        query.update(PREVIEW)
+        query["deleting"] = {"$ne": True}
+    else:
+        changes.update(featured=False, is_hero=False)
+    result = await images.update_one(query, {"$set": changes})
+    if not result.matched_count:
+        raise HTTPException(404, "Image not found")
+    return {"is_shared": shared}
+
 
 async def get_images(
-    page: int = Query(1, alias="page"),
-    user_id: Optional[str] = None,
-    exclude_user_id: Optional[str] = None,
+    page: int = 1,
     likes: Optional[str] = None,
     time_period: Optional[str] = None,
     image_style: Optional[str] = None,
     images_per_page: int = 12,
     sort_by: str = "Newest",
-    featured: Optional[bool] = None,
+    scope: str = "public",
+    viewer=None,
 ):
-    # -------------------------- CREATE QUERY PARAMETERS ------------------------- #
-    try:
-        # Create query
-        query = createImagesFilterQuery(
-            likes, time_period, image_style, user_id, exclude_user_id, featured=featured
-        )
+    viewer_id = viewer and viewer["user_id"]
+    query = createImagesFilterQuery(time_period=time_period, image_style=image_style)
+    if scope == "public":
+        query.update(SHARED, featured=True)
+    elif not viewer_id:
+        raise HTTPException(401, "Sign-in required")
+    elif scope == "mine":
+        query.update(SAVED, user_id=viewer_id)
+    elif scope == "admin" and viewer.get("is_admin"):
+        query.update(SAVED, user_id={"$ne": viewer_id})
+    else:
+        raise HTTPException(403, "Access denied")
+    if likes == "Liked by me":
+        if not viewer_id:
+            raise HTTPException(401, "Sign-in required")
+        query["likes.userId"] = viewer_id
 
-        query.update(PUBLISHED_IMAGE)
+    offset = (page - 1) * images_per_page
+    if sort_by == "Most Liked":
+        cursor = db["images"].aggregate([
+            {"$match": query},
+            {"$addFields": {"likes_count": {"$size": {"$ifNull": ["$likes", []]}}}},
+            {"$sort": {"likes_count": DESCENDING, "created_at": DESCENDING}},
+            {"$skip": offset},
+            {"$limit": images_per_page},
+        ])
+    else:
+        order = ASCENDING if sort_by == "Oldest" else DESCENDING
+        cursor = db["images"].find(query).sort([("created_at", order)]).skip(offset).limit(images_per_page)
 
-        # Calculate the offset based on the current page
-        offset = (page - 1) * images_per_page
-
-        # ------------------------------ QUERY DATABASE ------------------------------ #
-        if sort_by == "Most Liked":
-            # likes is an array of objects, so sort by array length via aggregation
-            pipeline = [
-                {"$match": query},
-                {"$addFields": {"likes_count": {"$size": {"$ifNull": ["$likes", []]}}}},
-                {"$sort": {"likes_count": DESCENDING, "created_at": DESCENDING}},
-                {"$skip": offset},
-                {"$limit": images_per_page},
-            ]
-            images_result = db["images"].aggregate(pipeline)
-        else:
-            if sort_by == "Oldest":
-                sort_statement = [("created_at", ASCENDING)]
-            else:
-                sort_statement = [("created_at", DESCENDING)]
-            images_result = (
-                db["images"]
-                .find(query)
-                .sort(sort_statement)
-                .skip(offset)
-                .limit(images_per_page)
-            )
-
-        # Convert the images to a list
-        images_list = await images_result.to_list(length=images_per_page)
-
-        return [public_image(image) for image in images_list]
-
-    except Exception as e:
-        raise HTTPException(status_code=409, detail=str(e))
+    rows = await cursor.to_list(length=images_per_page)
+    if scope == "mine":
+        return [owner_image(row, is_admin=viewer.get("is_admin")) for row in rows]
+    serialize = admin_image if scope == "admin" else public_image
+    return [serialize(row, viewer_id) for row in rows]
 
 
 # ---------------------------------------------------------------------------- #
@@ -337,7 +378,8 @@ async def toggle_like(id, user_id):
 
     # ----------------------------- QUERY IMAGE IN DB ---------------------------- #
     try:
-        image = await images.find_one({"_id": ObjectId(id)})
+        query = {"_id": _object_id(id), **_visible_to({"user_id": user_id})}
+        image = await images.find_one(query)
 
         if not image:
             raise HTTPException(status_code=404, detail="Image not found")
@@ -351,7 +393,7 @@ async def toggle_like(id, user_id):
         else:
             likes.append({"userId": user_id, "time": datetime.utcnow()})
         # Update db with updated "likes" array
-        await images.update_one({"_id": ObjectId(id)}, {"$set": {"likes": likes}})
+        await images.update_one(query, {"$set": {"likes": likes}})
 
         return {"message": "Like toggled successfully"}
 
@@ -380,7 +422,12 @@ async def toggle_featured(id):
             # An image can't be a hero without being featured — clear it so a
             # de-featured image never lingers as a stale hero tile.
             update["is_hero"] = False
-        await images.update_one({"_id": ObjectId(id)}, {"$set": update})
+        query = {"_id": ObjectId(id)}
+        if new_value:
+            query.update(SHARED)
+        result = await images.update_one(query, {"$set": update})
+        if not result.matched_count:
+            raise HTTPException(409, "Only shared images can be featured")
 
         return {"message": "Featured toggled successfully", "featured": new_value}
 
@@ -406,7 +453,12 @@ async def toggle_hero(id):
             raise HTTPException(status_code=400, detail="Image must be featured before it can be a hero")
 
         new_value = not image.get("is_hero", False)
-        await images.update_one({"_id": ObjectId(id)}, {"$set": {"is_hero": new_value}})
+        query = {"_id": ObjectId(id), "featured": True}
+        if new_value:
+            query.update(SHARED)
+        result = await images.update_one(query, {"$set": {"is_hero": new_value}})
+        if not result.matched_count:
+            raise HTTPException(409, "Only featured, shared images can be heroes")
 
         return {"message": "Hero toggled successfully", "is_hero": new_value}
 

@@ -13,35 +13,47 @@ import { getBackendToken } from "./backendAuth";
 /*                               GET IMAGE BY ID                              */
 /* -------------------------------------------------------------------------- */
 
+async function imageReadOptions() {
+  const token = await getBackendToken();
+  return {
+    cache: "no-store",
+    redirect: "error",
+    headers: token ? { Authorization: "Bearer " + token } : {},
+  };
+}
+
 export const getImageById = async (imageId) => {
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/get/${imageId}`,
-      {
-        method: "GET",
-        credentials: "include",
-        next: { revalidate: 3600, tags: ["images"] },
-      }
-    );
-    if (!response.ok) {
-      const err = new Error("Failed to fetch images");
-      err.status = response.status;
-      throw err;
-    }
-    const image = await response.json();
-    return image;
-  } catch (error) {
-    if (error.status === 404) {
-      notFound();
-    }
-    console.error("Error fetching images:", error);
-    throw error;
-  }
+  if (!/^[0-9a-f]{24}$/i.test(imageId)) return notFound();
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/get/${imageId}`,
+    await imageReadOptions()
+  );
+  if (response.status === 404) return notFound();
+  if (!response.ok) throw new Error("Failed to fetch image");
+  return response.json();
 };
 
-// /* -------------------------------------------------------------------------- */
-/*                                 GET IMAGES                                 */
-/* -------------------------------------------------------------------------- */
+export const setImageSharing = async (imageId, isShared) => {
+  if (!/^[0-9a-f]{24}$/i.test(imageId) || typeof isShared !== "boolean") {
+    throw new Error("Invalid sharing request");
+  }
+  const token = await getBackendToken();
+  if (!token) throw new Error("Sign in to manage sharing");
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/sharing/${imageId}`,
+    {
+      cache: "no-store",
+      redirect: "error",
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ is_shared: isShared }),
+    }
+  );
+  if (!response.ok) throw new Error("Could not change sharing");
+  revalidateTag("images");
+  return response.json();
+};
+
 export const getImages = async (params) => {
   "use server";
   const cleaned = Object.fromEntries(
@@ -49,25 +61,12 @@ export const getImages = async (params) => {
   );
   const queryParams = new URLSearchParams(cleaned).toString();
 
-  /* -------------------------------- API Call -------------------------------- */
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/get?${queryParams}`,
-      {
-        method: "GET",
-        credentials: "include",
-        next: { revalidate: 60, tags: ["images"] },
-      }
-    );
-    if (!response.ok) {
-      throw new Error("Failed to fetch images");
-    }
-    const images = await response.json();
-    return images;
-  } catch (error) {
-    console.error("Error fetching images:", error);
-    throw error;
-  }
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/images/get?${queryParams}`,
+    await imageReadOptions()
+  );
+  if (!response.ok) throw new Error("Failed to fetch images");
+  return response.json();
 };
 
 /* -------------------------------------------------------------------------- */
@@ -268,6 +267,8 @@ export const adminDownloadImage = async (id) => {
     `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/admin/download/${id}`,
     {
       headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      redirect: "error",
     }
   );
   if (!res.ok) throw new Error("Failed to download image");

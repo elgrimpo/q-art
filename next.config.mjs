@@ -2,16 +2,9 @@
 const nextConfig = {
   poweredByHeader: false,
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'qrartimages.s3.us-west-1.amazonaws.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'qrartimageswatermarked.s3.us-west-1.amazonaws.com',
-      },
-    ],
+    // This Next version forwards cookies to local image routes and caches
+    // transformed bytes by URL. Keep protected media out of that shared cache.
+    unoptimized: true,
   },
   env: {
     NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL,

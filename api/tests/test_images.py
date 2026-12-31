@@ -252,15 +252,15 @@ async def test_get_image_found(mock_db):
     }
     mock_db.__getitem__.return_value.find_one = AsyncMock(return_value=image_doc)
 
-    result = await get_image(FAKE_IMAGE_ID)
+    result = await get_image(FAKE_IMAGE_ID, {"user_id": FAKE_USER_ID})
 
     assert result["_id"] == FAKE_IMAGE_ID
     assert result["prompt"] == "a dragon"
     assert "image_url" not in result
-    assert result["watermarked_image_url"] == image_doc["watermarked_image_url"]
+    assert result["watermarked_image_url"] == f"/api/images/preview/{FAKE_IMAGE_ID}"
     query = mock_db.__getitem__.return_value.find_one.call_args.args[0]
     assert query["_id"] == ObjectId(FAKE_IMAGE_ID)
-    assert query["$or"][1]["unlocked"] is True
+    assert query["$or"][1]["user_id"] == FAKE_USER_ID
 
 
 @patch("api.controllers.images_controller.db")
@@ -307,7 +307,7 @@ async def test_delete_image_non_admin_non_owner_still_403(mock_images):
 #                              TOGGLE FEATURED                                  #
 # ---------------------------------------------------------------------------- #
 
-from api.controllers.images_controller import toggle_featured
+from api.controllers.images_controller import toggle_featured, SHARED
 
 
 @patch("api.controllers.images_controller.images")
@@ -318,7 +318,7 @@ async def test_toggle_featured_sets_true_when_false(mock_images):
     result = await toggle_featured(FAKE_IMAGE_ID)
 
     mock_images.update_one.assert_called_once_with(
-        {"_id": ObjectId(FAKE_IMAGE_ID)}, {"$set": {"featured": True}}
+        {"_id": ObjectId(FAKE_IMAGE_ID), **SHARED}, {"$set": {"featured": True}}
     )
     assert result == {"message": "Featured toggled successfully", "featured": True}
 
@@ -361,7 +361,7 @@ async def test_toggle_hero_sets_true_when_featured_and_not_hero(mock_images):
     result = await toggle_hero(FAKE_IMAGE_ID)
 
     mock_images.update_one.assert_called_once_with(
-        {"_id": ObjectId(FAKE_IMAGE_ID)}, {"$set": {"is_hero": True}}
+        {"_id": ObjectId(FAKE_IMAGE_ID), "featured": True, **SHARED}, {"$set": {"is_hero": True}}
     )
     assert result == {"message": "Hero toggled successfully", "is_hero": True}
 
@@ -376,7 +376,7 @@ async def test_toggle_hero_sets_false_when_true(mock_images):
     result = await toggle_hero(FAKE_IMAGE_ID)
 
     mock_images.update_one.assert_called_once_with(
-        {"_id": ObjectId(FAKE_IMAGE_ID)}, {"$set": {"is_hero": False}}
+        {"_id": ObjectId(FAKE_IMAGE_ID), "featured": True}, {"$set": {"is_hero": False}}
     )
     assert result == {"message": "Hero toggled successfully", "is_hero": False}
 

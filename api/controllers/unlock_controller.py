@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 from fastapi import HTTPException
 from PIL import Image
 
-from api.controllers.images_controller import public_image, require_saved_variants, update_image
+from api.controllers.images_controller import owner_image, require_saved_variants, update_image
 from api.controllers.runware_hd import HD_SIZE, MODEL, RunwareHD
 from api.controllers.runware_render import runware_api_key
 from api.utils.image_storage import hd_object_key
@@ -200,7 +200,7 @@ async def _fulfill_runware(image_id, claim, image):
         }}, return_document=True)
         if not updated:
             raise RuntimeError("HD claim expired before publication")
-        return public_image(updated)
+        return owner_image(updated)
 
 
 async def _fulfill_paid_image(image, image_id, user_id, provider):
@@ -229,7 +229,7 @@ async def _fulfill_paid_image(image, image_id, user_id, provider):
                 return await _fulfill_fal(image_id)
             current = await images.find_one({"_id": image["_id"], "user_id": user_id})
             if current and current.get("unlocked"):
-                return public_image(current)
+                return owner_image(current)
             raise HTTPException(503, HD_RETRY, headers={"Retry-After": "3"})
     except HTTPException:
         raise
@@ -260,7 +260,7 @@ async def unlock_image(image_id: str, stripe_session_id: str | None, user_id: st
 
     # Idempotent — already done
     if image.get("unlocked"):
-        return public_image(image)
+        return owner_image(image)
 
     require_saved_variants(image)
 
@@ -307,4 +307,4 @@ async def _fulfill_fal(image_id):
     if not updated or "message" in updated:
         logger.error("update_image returned an error for image %s after successful upscale", image_id)
         raise HTTPException(status_code=500, detail="Image preparation failed — please try again")
-    return public_image(updated)
+    return owner_image(updated)

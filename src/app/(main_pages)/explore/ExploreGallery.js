@@ -175,7 +175,7 @@ export default function ExploreGallery({ initialImages }) {
       const idx = prev.findIndex((img) => img._id === imageId);
       if (idx === -1) return prev;
       const updated = [...prev];
-      updated[idx] = { ...updated[idx], likes: updatedLikes };
+      updated[idx] = { ...updated[idx], ...updatedLikes };
       return updated;
     });
   };
@@ -252,7 +252,7 @@ export default function ExploreGallery({ initialImages }) {
                 <Box
                   component="img"
                   src={image.watermarked_image_url}
-                  alt={image.prompt ?? ""}
+                  alt={`${image.style_title || "Featured"} QR artwork`}
                   loading={index === 0 ? "eager" : "lazy"}
                   onContextMenu={(e) => e.preventDefault()}
                   sx={{
@@ -310,21 +310,6 @@ export default function ExploreGallery({ initialImages }) {
                         mb: 0.6,
                       }}
                     />
-                  )}
-                  {image.prompt && (
-                    <Typography
-                      sx={{
-                        fontSize: "12px",
-                        color: "#e0e0e0",
-                        lineHeight: 1.4,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {image.prompt}
-                    </Typography>
                   )}
                 </Box>
               </Box>

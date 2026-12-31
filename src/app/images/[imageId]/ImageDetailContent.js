@@ -25,6 +25,7 @@ export default function ImageDetailContent({
   onNext,
   customDeleteAction,
   customLikeAction,
+  onSharingChange,
   fitHeight = false,
   imageMaxHeight,
   imageBoxProps = {},
@@ -71,6 +72,8 @@ export default function ImageDetailContent({
           maxHeight={resolvedImageMaxHeight}
           topOverlay={
             <ImageTopBar
+              key={image?._id}
+              onSharingChange={onSharingChange}
               image={image}
               user={user}
               onBack={onBack}

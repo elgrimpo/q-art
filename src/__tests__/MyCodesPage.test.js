@@ -65,8 +65,7 @@ test('requests images scoped to the logged-in user by default', async () => {
   expect(getImages).toHaveBeenCalledWith(
     expect.objectContaining({
       page: 1,
-      user_id: 'user1',
-      exclude_user_id: undefined,
+      scope: 'mine',
       sort_by: 'Newest',
     })
   )
@@ -138,7 +137,7 @@ test('admin: defaults to "My codes" on, and toggling switches to other users\' c
 
   await waitFor(() =>
     expect(getImages).toHaveBeenCalledWith(
-      expect.objectContaining({ user_id: 'user1', exclude_user_id: undefined })
+      expect.objectContaining({ scope: 'mine' })
     )
   )
   expect(
@@ -152,7 +151,7 @@ test('admin: defaults to "My codes" on, and toggling switches to other users\' c
 
   await waitFor(() =>
     expect(getImages).toHaveBeenCalledWith(
-      expect.objectContaining({ user_id: undefined, exclude_user_id: 'user1' })
+      expect.objectContaining({ scope: 'admin' })
     )
   )
   await waitFor(() =>

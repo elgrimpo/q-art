@@ -5,11 +5,12 @@ import { jwtVerify } from 'jose'
 
 // Mock next-auth session
 jest.mock('next-auth', () => ({ getServerSession: jest.fn() }))
-// authOptions import pulls in the route file; stub it
-jest.mock('../app/api/auth/[...nextauth]/route', () => ({ authOptions: {} }))
+jest.mock('../_utils/authOptions', () => ({ authOptions: {} }))
 
 import { getServerSession } from 'next-auth'
-import { getBackendToken, getServiceToken } from '../_utils/backendAuth'
+jest.mock('server-only', () => ({}))
+import { getBackendToken } from '../_utils/backendAuth'
+import { getServiceToken } from '../_utils/tokenSigning'
 
 const SECRET = 'test-backend-secret'
 const key = new TextEncoder().encode(SECRET)

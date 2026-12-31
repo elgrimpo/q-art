@@ -50,8 +50,13 @@ async def get_current_user(authorization: str = Header(None)) -> dict:
     user = await users.find_one({"email": email})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    email = user["email"]
     is_admin = email.lower() in _admin_emails()
     return {"user_id": str(user["_id"]), "email": email, "is_guest": False, "is_admin": is_admin}
+
+
+async def optional_user(authorization: str | None = Header(None)) -> dict | None:
+    return None if authorization is None else await get_current_user(authorization)
 
 
 async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:

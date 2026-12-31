@@ -45,7 +45,7 @@ export default function ExamplesCarousel({ initialExamples, styleTitle, caption 
       const idx = prev.findIndex((img) => img._id === imageId);
       if (idx === -1) return prev;
       const updated = [...prev];
-      updated[idx] = { ...updated[idx], likes: updatedLikes };
+      updated[idx] = { ...updated[idx], ...updatedLikes };
       return updated;
     });
   };
@@ -76,7 +76,7 @@ export default function ExamplesCarousel({ initialExamples, styleTitle, caption 
             <Box sx={{ aspectRatio: "1 / 1", position: "relative" }}>
               <Image
                 src={img.watermarked_image_url}
-                alt={img.prompt || `${styleTitle} QR code example`}
+                alt={`${styleTitle} QR code example`}
                 fill
                 sizes="(max-width: 600px) 340px, 410px"
                 style={{ objectFit: "cover" }}

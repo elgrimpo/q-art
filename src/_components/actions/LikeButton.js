@@ -19,51 +19,25 @@ export default function LikeButton(props) {
   const { image, user, customLikeAction } = props;
   const { openAlert } = useStore();
 
-  // Check if image is liked by user
-  const [likes, setLikes] = useState(image?.likes);
-  const [isLiked, setIsLiked] = useState(
-    likes?.some((like) => like?.userId === user?._id)
-  );
+  const [count, setCount] = useState(image?.likes_count ?? 0);
+  const [isLiked, setIsLiked] = useState(!!image?.liked_by_me);
 
   useEffect(() => {
-    setLikes(image?.likes);
-    setIsLiked(likes?.some((like) => like?.userId === user?._id));
-  }, [image, user]);
+    setCount(image?.likes_count ?? 0);
+    setIsLiked(!!image?.liked_by_me);
+  }, [image]);
 
   const handleLike = async () => {
-    
-    if (!user?.is_guest) {
-      try {
-        // Delete image from database
-        await likeImage(image._id, user._id);
-        amplitude.track("Unlike image");
-        // Update likes
-        let updatedLikes = [...(likes || [])];
-        if (isLiked) {
-          // Remove userId from likes
-          updatedLikes = updatedLikes.filter(
-            (like) => like.userId !== user._id
-          );
-          setIsLiked(false);
-        } else {
-          amplitude.track("Like image");
-          // Add userId to likes
-          updatedLikes.push({
-            userId: user._id,
-            time: new Date().toISOString(),
-          });
-          setIsLiked(true);
-        }
-        setLikes(updatedLikes);
-
-        // Custom action (depending on specific page)
-        if (customLikeAction) {
-          customLikeAction(image._id, updatedLikes);
-        }
-      } catch (error) {
-        // Toaster for error
-        openAlert("error", "There was a problem with liking the image");
-      }
+    if (!user?._id || user.is_guest) return;
+    try {
+      await likeImage(image._id);
+      amplitude.track(isLiked ? "Unlike image" : "Like image");
+      const nextCount = Math.max(0, count + (isLiked ? -1 : 1));
+      setIsLiked(!isLiked);
+      setCount(nextCount);
+      customLikeAction?.(image._id, { likes_count: nextCount, liked_by_me: !isLiked });
+    } catch {
+      openAlert("error", "There was a problem with liking the image");
     }
   };
 
@@ -78,7 +52,7 @@ export default function LikeButton(props) {
           <FavoriteTwoToneIcon color="primary" />
         )
       }
-      label={likes && likes.length > 0 ? likes.length : "0"}
+      label={count}
       sx={{
         height: "40px",
         borderRadius: "24px",

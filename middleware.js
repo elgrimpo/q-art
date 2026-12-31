@@ -1,3 +1,4 @@
+import { sessionJwt } from "./src/_utils/sessionJwt";
 import { getToken } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
  
@@ -14,6 +15,7 @@ export async function middleware(request) {
   
   const token = await getToken({ 
     req: request,
+    decode: sessionJwt.decode,
     secret: process.env.NEXTAUTH_SECRET
   });
   
@@ -41,6 +43,5 @@ export const config = {
     '/mycodes/:path*',
     '/profile',
     '/profile/:path*',
-    '/images/:path*',
   ],
 };

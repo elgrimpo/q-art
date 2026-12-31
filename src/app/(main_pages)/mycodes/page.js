@@ -125,8 +125,7 @@ export default function MyCodes() {
     loadMoreImages(
       {
         page: 1,
-        user_id: myCodesOnlyToUse ? user._id : undefined,
-        exclude_user_id: myCodesOnlyToUse ? undefined : user._id,
+        scope: myCodesOnlyToUse ? "mine" : "admin",
         likes: filtersToUse.likes,
         time_period: filtersToUse.time_period,
         image_style: filtersToUse.image_style,
@@ -148,8 +147,7 @@ export default function MyCodes() {
       fetchingRef.current = true;
       const params = {
         page: page + 1,
-        user_id: myCodesOnly ? user._id : undefined,
-        exclude_user_id: myCodesOnly ? undefined : user._id,
+        scope: myCodesOnly ? "mine" : "admin",
         likes: selectedFilters.likes,
         time_period: selectedFilters.time_period,
         image_style: selectedFilters.image_style,
@@ -191,13 +189,7 @@ export default function MyCodes() {
 
   // update Likes
   const customLikeAction = (imageId, updatedLikes) => {
-    const index = images.findIndex((img) => img._id === imageId);
-    const updatedImage = { ...images[index], likes: updatedLikes };
-
-    // Create a new array with the updated image
-    const updatedImages = [...images];
-    updatedImages[index] = updatedImage;
-    setImages(updatedImages);
+    setImages(prev => prev.map(img => img._id === imageId ? { ...img, ...updatedLikes } : img));
   };
 
   /* -------------------------------------------------------------------------- */
@@ -306,7 +298,7 @@ export default function MyCodes() {
             <ImageCard
               image={image}
               index={index}
-              key={index}
+              key={image._id}
               variant="image"
               colCount={colCount}
               handleCardClick={() => handleModalOpen(index)}

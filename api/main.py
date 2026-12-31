@@ -5,7 +5,7 @@ import requests as requests
 from dotenv import load_dotenv
 from pymongo import DESCENDING, ASCENDING
 from pydantic import ValidationError
-from typing import Annotated, Optional
+from typing import Annotated, Optional, Literal
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -25,15 +25,15 @@ logging.basicConfig(
 )
 
 # App imports
-from api.controllers.images_controller import get_images, get_image, public_image, toggle_like, delete_image, toggle_featured, toggle_hero
+from api.controllers.images_controller import get_images, get_image, owner_image, set_sharing, toggle_like, delete_image, toggle_featured, toggle_hero
 from api.controllers.styles_controller import get_style
 from api.controllers.users_controller import get_user_info, authenticate_user
 from api.controllers.login_code_controller import request_login_code, verify_login_code
 from api.controllers.payment_controller import create_unlock_checkout_session, stripe_webhook
 from api.controllers.unlock_controller import unlock_image
-from api.controllers.admin_controller import admin_download_image, admin_get_image_info, download_unlocked_image
+from api.controllers.admin_controller import admin_download_image, admin_get_image_info, download_unlocked_image, download_preview
 from api.schemas.schemas import GenerateInput, User, UserAuth, LoginCodeRequest, LoginCodeVerify
-from api.utils.auth import get_current_user, require_service_token, require_admin
+from api.utils.auth import get_current_user, optional_user, require_service_token, require_admin
 
 
 class RedactGenerationQuery(logging.Filter):
@@ -69,6 +69,15 @@ app = FastAPI(lifespan=runware_jobs.lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
+
+
+@app.middleware("http")
+async def private_responses(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/images/", "/api/admin/", "/api/generate/", "/api/unlock/", "/api/user/")):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
 
 # Session middleware
 app.add_middleware(
@@ -194,7 +203,7 @@ async def generate_progress_endpoint(
     }
     if job["status"] == "succeeded":
         result = job["result"]
-        response["result"] = public_image(result) if result and "_id" in result else result
+        response["result"] = owner_image(result) if result and "_id" in result else None
     elif job["status"] == "failed":
         response["error"] = job["error"]
     if job.get("preview_ready"):
@@ -238,25 +247,39 @@ async def generate_preview_endpoint(
 # GET IMAGES
 @app.get("/api/images/get")
 async def images_endpoint(
-    page: int = 1,
-    user_id: Optional[str] = None,
-    exclude_user_id: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    scope: Literal["public", "mine", "admin"] = "public",
     likes: Optional[str] = None,
     time_period: Optional[str] = None,
     image_style: Optional[str] = None,
-    images_per_page: int = 12,
+    images_per_page: int = Query(12, ge=1, le=100),
     sort_by: str = "Newest",
-    featured: Optional[bool] = None,
+    viewer: dict | None = Depends(optional_user),
 ):
     return await get_images(
-        page, user_id, exclude_user_id, likes, time_period, image_style, images_per_page, sort_by,
-        featured=featured,
+        page=page, scope=scope, likes=likes, time_period=time_period, image_style=image_style,
+        images_per_page=images_per_page, sort_by=sort_by, viewer=viewer,
     )
 
-# GET IMAGE BY ID
+
 @app.get("/api/images/get/{id}")
-async def image_endpoint(id: str):
-    return await get_image(id)
+async def image_endpoint(id: str, viewer: dict | None = Depends(optional_user)):
+    return await get_image(id, viewer)
+
+
+@app.get("/api/images/preview/{id}")
+async def preview_endpoint(id: str, viewer: dict | None = Depends(optional_user)):
+    return await download_preview(id, viewer)
+
+
+@app.put("/api/images/sharing/{id}")
+async def sharing_endpoint(
+    id: str, is_shared: bool = Body(embed=True, strict=True), current_user: dict = Depends(get_current_user),
+):
+    if current_user["is_guest"]:
+        raise HTTPException(403, "Sign in to manage sharing")
+    return await set_sharing(id, current_user["user_id"], is_shared)
+
 
 # LIKE IMAGE
 @app.put("/api/images/like/{id}")
@@ -304,12 +327,17 @@ async def download_image_endpoint(image_id: str, current_user: dict = Depends(ge
     return await download_unlocked_image(image_id, current_user["user_id"])
 
 
+@app.get("/api/admin/watermarked/{image_id}")
+async def admin_preview_endpoint(image_id: str, viewer: dict = Depends(require_admin)):
+    return await download_preview(image_id, viewer)
+
+
 # ADMIN DOWNLOAD (full-res, no unlock required, no mutation of the target doc)
 @app.get("/api/admin/download/{image_id}")
 async def admin_download_endpoint(image_id: str, _: dict = Depends(require_admin)):
     return await admin_download_image(image_id)
 
-# ADMIN IMAGE INFO (full MongoDB doc, admin only)
+# ADMIN IMAGE INFO (diagnostics only)
 @app.get("/api/admin/image/{image_id}/info")
 async def admin_image_info_endpoint(image_id: str, _: dict = Depends(require_admin)):
     return await admin_get_image_info(image_id)

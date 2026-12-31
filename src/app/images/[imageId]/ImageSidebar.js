@@ -120,7 +120,7 @@ export default function ImageSidebar({
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const { openAlert } = useStore();
   const router = useRouter();
-  const isOwner = user?._id === image?.user_id;
+  const isOwner = !!user?._id && user._id === image?.user_id;
   const isAdmin = !!user?.is_admin;
   const isGuestUser = !user?._id || user?.is_guest;
 
@@ -196,7 +196,7 @@ export default function ImageSidebar({
     <Button variant="contained" onClick={prepareHd}>Retry HD preparation</Button>
   ) : <UnlockButton image={currentImage} isAdmin={isAdmin} />;
 
-  if (justGenerated && isGuestUser) {
+  if (isOwner && justGenerated && isGuestUser) {
     return <GuestSignupPrompt />;
   }
 
@@ -204,7 +204,7 @@ export default function ImageSidebar({
   const score = currentImage?.scannability_score ?? 0;
   const scannability = getScannability(score);
   const filledSegments = Math.min(5, Math.max(1, Math.round(score / 20)));
-  const showUnlockCard = justGenerated || isOwner;
+  const showUnlockCard = isOwner;
 
   const handleCopyPrompt = () => {
     if (currentImage?.prompt) {
@@ -297,11 +297,11 @@ export default function ImageSidebar({
             {!isGuestUser && (
               <LikeButton image={currentImage} user={user} customLikeAction={customLikeAction} />
             )}
-            <ShareButton image={currentImage} index={1} />
+            <ShareButton key={currentImage?._id} image={currentImage} canManage={isOwner && !isGuestUser} />
             {isOwner && (
               <DeleteButton image={currentImage} customDeleteAction={customDeleteAction} />
             )}
-            <CopyButton image={currentImage} />
+            {isOwner && <CopyButton image={currentImage} />}
             {isAdmin && (
               <>
                 <IconButton
@@ -324,7 +324,7 @@ export default function ImageSidebar({
                   transformOrigin={{ vertical: "top", horizontal: "right" }}
                   PaperProps={{ sx: { bgcolor: "background.paper", color: "text.primary", minWidth: 220 } }}
                 >
-                  <MenuItem onClick={handleBookmark}>
+                  <MenuItem onClick={handleBookmark} disabled={!featured && !image?.is_shared}>
                     <ListItemIcon sx={{ color: featured ? "warning.main" : "primary.main" }}>
                       {featured ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderIcon fontSize="small" />}
                     </ListItemIcon>
@@ -474,12 +474,11 @@ export default function ImageSidebar({
     <Box sx={{ width: "100%", display: "flex", flexDirection: "column" }}>
       {!iterateOpen && !iterateActive && (
         <>
-          {/* LINKS TO */}
-          <Box>
-            <Typography variant="overline" sx={{ display: "block", mb: 1 }}>
-              Links to
-            </Typography>
-            {currentImage?.content && (
+          {currentImage?.content && (
+            <Box>
+              <Typography variant="overline" sx={{ display: "block", mb: 1 }}>
+                Links to
+              </Typography>
               <Box
                 component="a"
                 href={
@@ -515,8 +514,8 @@ export default function ImageSidebar({
                   {currentImage.content}
                 </Typography>
               </Box>
-            )}
-          </Box>
+            </Box>
+          )}
 
           {/* STYLE + SCANNABILITY */}
           <Box

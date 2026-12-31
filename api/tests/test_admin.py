@@ -43,7 +43,7 @@ async def test_admin_download_not_unlocked_serves_existing_s3_file_without_upsca
     assert response.media_type == "image/png"
 
 
-@patch("api.controllers.admin_controller.update_image")
+@patch("api.controllers.images_controller.update_image")
 @patch("api.controllers.admin_controller._download_from_s3", new_callable=AsyncMock)
 @patch("api.controllers.admin_controller.images")
 async def test_admin_download_does_not_call_update_image(mock_images, mock_download, mock_update_image):

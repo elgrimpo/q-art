@@ -258,8 +258,8 @@ export default function ImageCard({
           >
             <Box
               component="img"
-              src={image.watermarked_image_url}
-              alt={image.content}
+              src={image.watermarked_image_url || (image.unlocked ? `/api/images/download/${image._id}` : undefined)}
+              alt={image.content || "QR artwork"}
               onContextMenu={preventRightClick}
               sx={{
                 width: "100%",
@@ -298,7 +298,7 @@ export default function ImageCard({
                   transformOrigin={{ vertical: "top", horizontal: "left" }}
                   PaperProps={{ sx: { bgcolor: "background.paper", color: "text.primary", minWidth: 220 } }}
                 >
-                  <MenuItem onClick={handleBookmark}>
+                  <MenuItem onClick={handleBookmark} disabled={!featured && !image?.is_shared}>
                     <ListItemIcon sx={{ color: featured ? "warning.main" : "primary.main" }}>
                       {featured ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderIcon fontSize="small" />}
                     </ListItemIcon>
@@ -429,7 +429,7 @@ export default function ImageCard({
                     lineHeight: 1.2,
                   }}
                 >
-                  {image.content}
+                  {image.content || (image.is_shared ? "Shared" : "Private")}
                 </Typography>
               </Box>
 

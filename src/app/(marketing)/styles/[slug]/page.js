@@ -53,7 +53,7 @@ export default async function StylePage({ params }) {
       examples =
         (await getImages({
           image_style: style.title,
-          featured: true,
+          scope: "public",
           images_per_page: 8,
         })) || [];
     } catch {

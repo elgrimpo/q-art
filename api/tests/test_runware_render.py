@@ -159,55 +159,6 @@ async def test_rejects_invalid_results_without_leaking_provider_payload(image_re
 
 
 @pytest.fixture
-async def local_runware_db(monkeypatch, tmp_path):
-    import shutil
-    import socket
-    import subprocess
-
-    from motor.motor_asyncio import AsyncIOMotorClient
-    from pymongo.errors import ServerSelectionTimeoutError
-
-    from api.controllers import runware_jobs
-
-    executable = shutil.which("mongod")
-    if not executable:
-        pytest.skip("mongod is required for the local Runware recovery tests")
-    folder = tmp_path / "mongo"
-    folder.mkdir()
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    process = subprocess.Popen(
-        [executable, "--dbpath", str(folder), "--port", str(port), "--bind_ip", "127.0.0.1",
-         "--nounixsocket", "--logpath", str(folder / "mongod.log")],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    client = AsyncIOMotorClient(
-        f"mongodb://127.0.0.1:{port}/?directConnection=true",
-        serverSelectionTimeoutMS=700,
-    )
-    try:
-        async with asyncio.timeout(8):
-            while True:
-                if process.poll() is not None:
-                    pytest.fail("Temporary MongoDB exited before taking connections")
-                try:
-                    await client.admin.command("ping")
-                    break
-                except ServerSelectionTimeoutError:
-                    await asyncio.sleep(0.1)
-        database = client.get_database("runware_recovery_tests")
-        monkeypatch.setattr(runware_jobs, "jobs", database.generation_jobs)
-        monkeypatch.setattr(runware_jobs, "images", database.images)
-        yield database
-    finally:
-        client.close()
-        if process.poll() is None:
-            process.terminate()
-        await asyncio.to_thread(process.wait, 8)
-
-
-@pytest.fixture
 def smoke_style():
     from api.schemas.schemas import Style
 
@@ -321,7 +272,7 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
                 await asyncio.sleep(0.05)
         assert progress["status"] == "succeeded"
         assert (await app.get(preview_url)).status_code == 404
-        assert progress["result"]["watermarked_image_url"] == "https://example.com/preview.png"
+        assert progress["result"]["watermarked_image_url"] == f"/api/images/preview/{progress['result']['_id']}"
         assert "image_url" not in progress["result"]
         replay = await app.post("/api/generate/start", json=payload, headers=headers)
         assert replay.json() == first.json()
@@ -339,6 +290,7 @@ async def test_runware_route_replays_with_immutable_job_and_owner_only_result(
         assert (await app.get(progress_url)).json()["result"]["user_id"] == owner["user_id"]
         image = await local_runware_db.images.find_one({})
         assert image["user_id"] == owner["user_id"]
+        assert image["is_shared"] is False
         owner["user_id"] = "guest_creator"
         assert (await app.get(progress_url)).status_code == 403
 
