@@ -4,9 +4,6 @@ import { forgetPreviewJob, noteEarlyPreview, notePreviewSaved } from "./previewM
 
 const POLL_INTERVAL_MS = 1200;
 const MAX_FAILED_ATTEMPTS = 3;
-// Matches the backend's FAL_GENERATE_TIMEOUT_SECONDS (300s). A fal cold start
-// (first use of a checkpoint/LoRA on a fresh worker) measured ~160s; warm
-// generations finish in ~10s.
 const MAX_TOTAL_MS = 300000;
 
 // Shared by GenerateForm.js and IteratePanel.js: polls getGenerationProgress
