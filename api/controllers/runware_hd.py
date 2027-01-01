@@ -2,6 +2,7 @@
 import base64
 from io import BytesIO
 import math
+import os
 
 from PIL import Image, ImageOps
 
@@ -12,6 +13,10 @@ UPSCALE_FACTOR = 4
 HD_SIZE = 2048
 SOURCE_SIZE = 768
 MAX_PNG_BYTES = 32 * 1024 * 1024
+
+
+def hd_paused():
+    return os.getenv("QART_HD_PAUSED") == "1"
 
 
 def normalize_source(png):

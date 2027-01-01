@@ -9,6 +9,7 @@ from pymongo.errors import PyMongoError
 from api.controllers.images_controller import (
     images as _images, require_checkout_original, require_saved_variants,
 )
+from api.controllers.runware_hd import hd_paused
 from api.controllers.runware_render import runware_api_key
 from api.controllers.checkout_sessions import create_session, refresh_checkout, stripe_client
 from api.controllers.unlock_orders import record_payment, update_unpaid_session
@@ -32,8 +33,7 @@ async def create_unlock_checkout_session(image_id: str, user_id: str):
     if image.get("unlocked") or image.get("unlock_pending") or image.get("paid_session_id"):
         raise HTTPException(409, "PaymentRecorded")
     require_saved_variants(image)
-    provider = os.getenv("QART_HD_PROVIDER", "fal")
-    if not {"fal": os.getenv("FAL_KEY"), "runware": runware_api_key()}.get(provider):
+    if hd_paused() or not runware_api_key():
         raise HTTPException(503, "HD checkout is temporarily unavailable")
     await require_checkout_original(str(object_id))
 

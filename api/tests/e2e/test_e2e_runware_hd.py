@@ -85,11 +85,18 @@ async def test_paid_hd_replays_after_storage_failure_and_preserves_downloads(mon
     monkeypatch.setattr(admin_controller, "images", documents)
     monkeypatch.setattr(admin_controller, "_download_from_s3", download)
     monkeypatch.setattr(unlock_controller, "RunwareHD", FakeRunware)
-    monkeypatch.setenv("QART_HD_PROVIDER", "runware")
     monkeypatch.setenv("RUNWARE_KEY", "test-runware-key")
-    monkeypatch.delenv("FAL_KEY", raising=False)
 
     try:
+        with monkeypatch.context() as paused:
+            paused.setenv("QART_HD_PAUSED", "1")
+            with pytest.raises(HTTPException, match="preparation is pending") as pending:
+                await unlock_controller.unlock_image(str(image_id), None, user_id)
+            assert pending.value.status_code == 503
+            prior = await admin_controller.download_unlocked_image(str(prior_id), user_id)
+            assert b"".join([part async for part in prior.body_iterator]) == b"prior"
+            assert calls == []
+
         request = asyncio.create_task(unlock_controller.unlock_image(str(image_id), None, user_id))
         try:
             await asyncio.wait_for(started.wait(), timeout=5)

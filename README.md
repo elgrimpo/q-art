@@ -25,7 +25,6 @@ The application is built using:
 
 Set `RUNWARE_KEY` in the local `.env` or in the Heroku config. The backend also
 accepts `RUNWARE_API_KEY`. Generation uses the bundled Runware recipes in
-`api/config/runware-recipes.json`. Set `QART_HD_PROVIDER=runware` to run both
-previews and paid HD exports with Runware credentials alone. The existing fal
-HD route is the default during staged verification. See the
-[Runware cutover runbook](docs/qrcod-24-runware-cutover.md).
+`api/config/runware-recipes.json` for previews and Runware Real-ESRGAN for
+paid HD exports. Set `QART_HD_PAUSED=1` to pause new HD checkout and pending
+HD preparation. See the [Runware cutover runbook](docs/qrcod-24-runware-cutover.md).

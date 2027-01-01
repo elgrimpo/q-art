@@ -2,25 +2,22 @@ import asyncio
 import base64
 from datetime import datetime, timedelta
 import hashlib
-import io
 import logging
 import os
 import uuid
 
 import aioboto3
 import certifi
-import httpx
 import motor.motor_asyncio as motor
 from bson import ObjectId
 from bson.errors import InvalidId
 from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 from fastapi import HTTPException
-from PIL import Image
 
 from api.controllers.images_controller import s3_bucket_name as S3_BUCKET
-from api.controllers.images_controller import owner_image, require_saved_variants, update_image
-from api.controllers.runware_hd import HD_SIZE, MODEL, RunwareHD
+from api.controllers.images_controller import owner_image, require_saved_variants
+from api.controllers.runware_hd import HD_SIZE, MODEL, RunwareHD, hd_paused
 from api.controllers.runware_render import runware_api_key
 from api.controllers.checkout_sessions import retrieve_session
 from api.controllers.unlock_orders import mark_fulfilled, record_payment
@@ -38,79 +35,8 @@ images = _db.get_collection("images")
 
 s3_session = aioboto3.Session()
 
-# Images are generated at 768px (see api/utils/utils.py). On unlock we upscale
-# to ~2048px via fal.ai's ESRGAN endpoint. The scale is approximately 2.667.
-# RealESRGAN_x4plus is the general-purpose (non-anime) model.
-UPSCALE_ENDPOINT = "fal-ai/esrgan"
-GENERATION_SIZE = 768
-UPSCALE_SIZE = 2048
-UPSCALE_MODEL = "RealESRGAN_x4plus"
-UPSCALE_SCALE_FACTOR = round(UPSCALE_SIZE / GENERATION_SIZE, 4)
-UPSCALE_TIMEOUT_SECONDS = 120
-UPSCALE_DOWNLOAD_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
-
-
-async def _upscale(image_bytes: bytes) -> bytes:
-    """Upscale a PNG via fal.ai ESRGAN and return the result's bytes."""
-    key = os.environ.get("FAL_KEY")
-    if not key:
-        raise RuntimeError("fal rollback credentials unavailable")
-    from fal_client import AsyncClient
-
-    fal = AsyncClient(key=key)
-    # fal can't read inline data URLs.
-    image_url = await fal.upload(image_bytes, "image/png")
-    result = await fal.subscribe(
-        UPSCALE_ENDPOINT,
-        arguments={
-            "image_url": image_url,
-            "scale": UPSCALE_SCALE_FACTOR,
-            "model": UPSCALE_MODEL,
-            "output_format": "png",
-        },
-        client_timeout=UPSCALE_TIMEOUT_SECONDS,
-    )
-    image_url = (result or {}).get("image", {}).get("url")
-    if not image_url:
-        raise RuntimeError("fal upscale returned no image")
-
-    async with httpx.AsyncClient(timeout=UPSCALE_DOWNLOAD_TIMEOUT) as http_client:
-        response = await http_client.get(image_url)
-        response.raise_for_status()
-        return response.content
-
-
-async def _run_upscale(image_id: str) -> tuple[bytes, int, int]:
-    """Download original from S3, upscale via fal, return (bytes, width, height)."""
-    async with s3_session.client(
-        "s3",
-        aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
-    ) as s3_client:
-        response = await s3_client.get_object(Bucket=S3_BUCKET, Key=f"{image_id}.png")
-        image_bytes = await response["Body"].read()
-
-    upscaled_bytes = await _upscale(image_bytes)
-
-    with Image.open(io.BytesIO(upscaled_bytes)) as img:
-        width, height = img.size
-    return upscaled_bytes, width, height
-
-
-async def _upload_upscaled(image_id: str, image_bytes: bytes):
-    async with s3_session.client(
-        "s3",
-        aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
-    ) as s3_client:
-        await s3_client.put_object(
-            Bucket=S3_BUCKET, Key=f"{image_id}.png", Body=image_bytes
-        )
-
-
 HD_REQUEST_SECONDS = 24
 HD_LEASE_SECONDS = 35
-FAL_LEASE_SECONDS = 210
 HD_SUBMISSION_RECOVERY = timedelta(minutes=1)
 HD_RETRY = "Payment recorded. HD image preparation is pending. Please try again."
 
@@ -188,31 +114,26 @@ async def _fulfill_runware(image_id, claim, image):
         return owner_image(updated)
 
 
-async def _fulfill_paid_image(image, image_id, user_id, provider):
+async def _fulfill_paid_image(image, image_id, user_id):
     now = datetime.utcnow()
     lock = str(uuid.uuid4())
-    runware = provider == "runware" or bool(image.get("hd_task_id"))
-    lease_seconds = HD_LEASE_SECONDS if runware else FAL_LEASE_SECONDS
     claim = {
         "_id": image["_id"], "user_id": user_id,
         "unlocked": {"$ne": True}, "deleting": {"$ne": True},
         "unlock_pending": True, "paid_session_id": image.get("paid_session_id"),
     }
     try:
-        async with asyncio.timeout(HD_REQUEST_SECONDS if runware else 180):
+        async with asyncio.timeout(HD_REQUEST_SECONDS):
             current = await images.find_one_and_update(
                 {**claim, "$or": [
                     {"hd_lease_until": {"$exists": False}}, {"hd_lease_until": {"$lte": now}},
                 ]},
-                {"$set": {"hd_lease": lock, "hd_lease_until": now + timedelta(seconds=lease_seconds),
+                {"$set": {"hd_lease": lock, "hd_lease_until": now + timedelta(seconds=HD_LEASE_SECONDS),
                           "unlock_pending": True}},
                 return_document=True,
             )
             if current:
-                if provider == "runware" or current.get("hd_task_id"):
-                    async with asyncio.timeout(HD_REQUEST_SECONDS):
-                        return await _fulfill_runware(image_id, {**claim, "hd_lease": lock}, current)
-                return await _fulfill_fal(image_id)
+                return await _fulfill_runware(image_id, {**claim, "hd_lease": lock}, current)
             current = await images.find_one({"_id": image["_id"], "user_id": user_id})
             if current and current.get("unlocked"):
                 return owner_image(current)
@@ -271,38 +192,8 @@ async def unlock_image(image_id: str, stripe_session_id: str | None, user_id: st
         raise HTTPException(402, "Payment not confirmed")
 
     require_saved_variants(image)
-    provider = os.getenv("QART_HD_PROVIDER", "fal")
-    if provider not in {"fal", "runware"}:
+    if hd_paused():
         raise HTTPException(503, HD_RETRY)
-    result = await _fulfill_paid_image(image, image_id, user_id, provider)
+    result = await _fulfill_paid_image(image, image_id, user_id)
     await mark_fulfilled(images, image_id, image.get("paid_session_id"))
     return result
-
-
-async def _fulfill_fal(image_id):
-    # Preserve the prior in-place output when the rollback route is selected.
-    try:
-        upscaled_bytes, width, height = await _run_upscale(image_id)
-    except Exception as error:
-        logger.error("Upscale failed for image %s (%s)", image_id, type(error).__name__)
-        raise HTTPException(status_code=500, detail="Image preparation failed — please try again")
-
-    # Upload back to S3 (overwrites the 768px original with the upscaled version)
-    try:
-        await _upload_upscaled(image_id, upscaled_bytes)
-    except Exception:
-        logger.error("S3 upload failed for image %s", image_id, exc_info=True)
-        raise HTTPException(status_code=500, detail="Image preparation failed — please try again")
-
-    # Mark unlocked in DB
-    update_data = {
-        "unlocked": True,
-        "unlock_pending": False,
-        "width": width,
-        "height": height,
-    }
-    updated = await update_image(image_id, update_data)
-    if not updated or "message" in updated:
-        logger.error("update_image returned an error for image %s after successful upscale", image_id)
-        raise HTTPException(status_code=500, detail="Image preparation failed — please try again")
-    return owner_image(updated)

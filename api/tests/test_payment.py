@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 from urllib.parse import parse_qs
 
 from bson import ObjectId
+from botocore.exceptions import ClientError
 from fastapi import HTTPException
 from pymongo.errors import AutoReconnect
 import pytest
@@ -15,6 +16,7 @@ from api.controllers import images_controller as gallery
 from api.controllers import payment_controller as payments
 from api.controllers import unlock_controller as unlock
 from api.controllers import checkout_sessions as checkout_api
+from api.utils.image_storage import hd_object_key
 
 OWNER = "guest_creator"
 ID = ObjectId()
@@ -50,18 +52,36 @@ async def shop(monkeypatch, isolated_db):
         "_id": ID, "user_id": OWNER, "unlocked": False,
         "image_url": "private", "watermarked_image_url": "preview", "prompt": "private",
     })
-    monkeypatch.setenv("FAL_KEY", "fake")
+    monkeypatch.setenv("RUNWARE_KEY", "test-runware-key")
     monkeypatch.setattr(payments, "_images", images)
     monkeypatch.setattr(gallery, "db", isolated_db)
     monkeypatch.setattr(gallery, "images", images)
     monkeypatch.setattr(unlock, "images", images)
-    monkeypatch.setattr(unlock, "_run_upscale", AsyncMock(return_value=(b"fixture", 2048, 2048)))
-    monkeypatch.setattr(unlock, "_upload_upscaled", AsyncMock())
+    runware = Mock(upscale=AsyncMock(return_value=(b"fixture", 0.0006)), close=AsyncMock())
+    monkeypatch.setattr(unlock, "RunwareHD", Mock(return_value=runware))
     monkeypatch.setattr(payments, "require_checkout_original", AsyncMock())
     monkeypatch.setattr(payments.stripe_client, "construct_event", Mock())
     storage = AsyncMock()
     storage.__aenter__.return_value = storage
-    monkeypatch.setattr(gallery, "s3_session", Mock(client=Mock(return_value=storage)))
+    objects = {}
+    original = AsyncMock()
+    original.__aenter__.return_value = original
+    original.read.return_value = b"original"
+    storage.get_object.return_value = {"Body": original}
+
+    async def put_object(*, Bucket, Key, Body, Metadata, **kwargs):
+        objects[Bucket, Key] = {"ContentLength": len(Body), "Metadata": Metadata}
+
+    async def head_object(*, Bucket, Key):
+        if (Bucket, Key) not in objects:
+            raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
+        return objects[Bucket, Key]
+
+    storage.put_object.side_effect = put_object
+    storage.head_object.side_effect = head_object
+    s3 = Mock(client=Mock(return_value=storage))
+    monkeypatch.setattr(gallery, "s3_session", s3)
+    monkeypatch.setattr(unlock, "s3_session", s3)
     by_key, sessions = {}, {}
 
     def create(params, options):
@@ -83,7 +103,7 @@ async def shop(monkeypatch, isolated_db):
     monkeypatch.setattr(checkout_api.sessions, "create", Mock(side_effect=create))
     monkeypatch.setattr(checkout_api.sessions, "retrieve", Mock(side_effect=retrieve))
     return SimpleNamespace(images=images, ledger=isolated_db.unlock_orders,
-                           sessions=sessions, storage=storage, create=create)
+                           sessions=sessions, storage=storage, runware=runware, create=create)
 
 
 async def test_simultaneous_checkout_and_cancel_resume_only_one_session(shop):
@@ -226,23 +246,27 @@ async def test_webhook_and_return_race_hd_failure_retry_and_deletion(shop):
     await checkout()
     session = shop.sessions[SESSION]
     session.update(status="complete", payment_status="paid")
-    unlock._run_upscale.side_effect = RuntimeError("unavailable")
+    shop.runware.upscale.side_effect = RuntimeError("unavailable")
     results = await asyncio.gather(
         deliver(session), unlock.unlock_image(IMAGE, SESSION, OWNER), return_exceptions=True,
     )
     assert results[0] == {"status": "ok"}
-    assert isinstance(results[1], HTTPException) and results[1].status_code == 500
+    assert isinstance(results[1], HTTPException) and results[1].status_code == 503
     assert await shop.ledger.count_documents({}) == 1
     assert await shop.ledger.find_one({"_id": SESSION, "status": "pending_hd"})
     with pytest.raises(HTTPException):
         await gallery.delete_image(IMAGE, OWNER)
-    unlock._run_upscale.side_effect = None
+    shop.runware.upscale.side_effect = None
     assert (await unlock.unlock_image(IMAGE, None, OWNER))["unlocked"]
     with pytest.raises(HTTPException, match="PaymentRecorded"):
         await checkout()
     await deliver(session_data(id="cs_duplicate_payment"))
     assert await shop.ledger.find_one({"_id": "cs_duplicate_payment", "reason": "other_purchase"})
+    published = await shop.images.find_one({"_id": ID})
     await gallery.delete_image(IMAGE, OWNER)
+    assert hd_object_key(IMAGE, published["hd_task_id"]) in {
+        call.kwargs["Key"] for call in shop.storage.delete_object.await_args_list
+    }
     await deliver(session)
     assert await shop.ledger.find_one({"_id": SESSION, "status": "fulfilled"})
     assert not await shop.images.find_one({})
@@ -286,7 +310,8 @@ async def test_legacy_payment_while_deleting_is_queued(shop):
 
 @pytest.mark.parametrize("failure, status", [
     ("missing", 404), ("wrong_owner", 403), ("missing_preview", 409), ("missing_original", 503),
-    ("paused", 503), ("legacy_pending", 409), ("deleting", 404), ("unlocked", 409),
+    ("paused", 503), ("missing_runware_key", 503), ("legacy_pending", 409),
+    ("deleting", 404), ("unlocked", 409),
 ])
 async def test_checkout_rejects_before_stripe(shop, monkeypatch, failure, status):
     if failure == "missing":
@@ -298,7 +323,9 @@ async def test_checkout_rejects_before_stripe(shop, monkeypatch, failure, status
     elif failure == "missing_original":
         payments.require_checkout_original.side_effect = HTTPException(503)
     elif failure == "paused":
-        monkeypatch.setenv("QART_HD_PROVIDER", "paused")
+        monkeypatch.setenv("QART_HD_PAUSED", "1")
+    elif failure == "missing_runware_key":
+        monkeypatch.delenv("RUNWARE_KEY")
     else:
         field = "unlock_pending" if failure == "legacy_pending" else failure
         await shop.images.update_one({}, {"$set": {field: True}})
@@ -364,7 +391,7 @@ async def test_interrupted_binding_and_fulfillment_can_be_repaired_offline(shop,
             await unlock.unlock_image(IMAGE, None, OWNER)
     assert await inspect_orders(db, apply=True) == {"fulfilled": 1}
     assert await inspect_orders(db, apply=True) == {}
-    unlock._run_upscale.assert_awaited_once()
+    shop.runware.upscale.assert_awaited_once()
     checkout_api.sessions.create.assert_not_called()
     checkout_api.sessions.retrieve.assert_not_called()
 
@@ -438,7 +465,7 @@ async def test_return_during_settlement_and_retry_after_webhook(shop):
     session.update(status="complete", url=None)
     with pytest.raises(HTTPException, match="PaymentProcessing"):
         await unlock.unlock_image(IMAGE, SESSION, OWNER)
-    unlock._run_upscale.assert_not_awaited()
+    shop.runware.upscale.assert_not_awaited()
     assert not await shop.ledger.find_one({})
     session.update(payment_status="paid")
     await deliver(session, "async_payment_succeeded")

@@ -7,13 +7,15 @@ Previews use Runware with the versioned recipe allowlist in
 the backend. Keep dedicated keys per environment. Stripe, MongoDB and the
 original and watermarked S3 buckets remain application dependencies.
 
-Set `QART_HD_PROVIDER=runware` in staging to test previews and HD with the
-Runware key and without `FAL_KEY`. Use Stripe test mode and isolated MongoDB
-and S3. The unset HD selector keeps `fal` as the default during QRCOD-23
-verification. Keep the fal SDK and key available to the operator until the
-rollback route is approved for retirement. Setting `QART_HD_PROVIDER=paused`
-stops new HD checkout and unfulfilled preparation while signed webhooks record paid purchases
-and prior downloads remain available. Treat any unknown HD setting as paused.
+Runware serves previews and paid HD. Rehearse the QRCOD-91 cutover with a
+Runware key, Stripe test mode, and isolated MongoDB and S3. Test a pending
+paid order, an existing Runware task and downloads for both old and new
+purchases. Retire old API instances before removing the former HD selector
+and fal credentials from deployment configuration. Check other consumers
+before revoking credentials. If HD must stay paused across deployment, apply
+`QART_HD_PAUSED=1` to the new release before serving traffic. This stops new
+checkout and pending preparation while signed webhooks and prior downloads
+remain available.
 
 Runware Real-ESRGAN `runware:504@1` returns a 4× lossless PNG. The adapter
 validates provider output and resamples the normal 768 px original to a
@@ -31,12 +33,10 @@ provider and recipe fields in MongoDB.
   requests. Existing jobs and save retries can continue. Record the release,
   decision time, operator and affected job counts. Clear the setting after
   verifying a synthetic preview and its final save.
-- For an HD outage, pause fulfillment or select `fal` to route HD with no
-  recorded Runware task through the rollback provider. Existing Runware
-  UUIDs stay pinned to Runware when fal is selected. Keep the Runware key
-  while draining those tasks. Keep the version-aware readers deployed when
-  changing providers so customers can download HD purchases made during
-  the trial.
+- For an HD outage, set `QART_HD_PAUSED=1` and keep the version-aware
+  download routes serving existing purchases. Resume after checking
+  Runware and storage with a synthetic order. Pending orders keep their
+  payment and any existing Runware task UUID.
 - For an interrupted paid export, retry preparation on the image page.
   Reconcile its `hd_task_id` in Runware and check the versioned S3 object and
   MongoDB `unlock_pending` field. A retry uses the same UUID and reuses a
@@ -61,9 +61,8 @@ provider and recipe fields in MongoDB.
 The current repository has no Novita or Modal runtime route, worker,
 container or package. The checked-in deployment starts the Next.js frontend
 and FastAPI backend on one Heroku web dyno type. The Runware reconciler runs
-in FastAPI. The remaining legacy inference dependency in the application
-is the fal HD rollback route. Old plans and benchmark artifacts are historical
-evidence. A source audit alone cannot establish which external resources
+in FastAPI. The fal HD rollback route and SDK are retired from the application under QRCOD-91.
+Old plans and benchmark artifacts are historical evidence. A source audit alone cannot establish which external resources
 or credentials other services still use.
 
 Before retiring provider resources, record the live Heroku config variable

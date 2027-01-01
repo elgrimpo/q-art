@@ -55,7 +55,7 @@ def _client():
 
 
 @pytest.mark.e2e
-async def test_webhook_marks_unlock_pending_and_is_idempotent(mongo_db):
+async def test_webhook_marks_unlock_pending_and_is_idempotent_when_hd_is_paused(mongo_db, monkeypatch):
     """
     Stripe unlock webhook flow:
       1. Seed a real image doc in QART.images with unlock_pending=False
@@ -64,6 +64,7 @@ async def test_webhook_marks_unlock_pending_and_is_idempotent(mongo_db):
       4. Replay the same event (re-signed so Stripe's timestamp check passes)
       5. Assert it is still 200 and unlock_pending stays True (naturally idempotent)
     """
+    monkeypatch.setenv("QART_HD_PAUSED", "1")
     image_id = ObjectId()
     user_id = str(ObjectId())
 

@@ -10,7 +10,7 @@ _inherited_target = any(os.getenv(key) for key in (
 ))
 dotenv.load_dotenv = lambda *args, **kwargs: False
 for key in (
-    "RUNWARE_KEY", "RUNWARE_API_KEY", "FAL_KEY", "QART_PREVIEWS_PAUSED", "QART_HD_PROVIDER",
+    "RUNWARE_KEY", "RUNWARE_API_KEY", "QART_PREVIEWS_PAUSED", "QART_HD_PAUSED",
     "AWS_PROFILE", "AWS_SESSION_TOKEN", "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3",
     "AMPLITUDE_API_KEY", "NEXT_PUBLIC_AMPLITUDE_API_KEY", "ADMIN_EMAILS",
 ):

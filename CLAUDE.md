@@ -34,7 +34,7 @@ Required keys (see `.env` for values):
 - `MONGO_URL` — MongoDB Atlas connection string
 - `SESSION_SECRET_KEY` — Starlette session middleware
 - `RUNWARE_KEY` — Runware API key for image generation. `RUNWARE_API_KEY` is also accepted.
-- `QART_HD_PROVIDER` selects `runware`, `fal` (the staged default), or `paused`. `FAL_KEY` is used by the fal HD route. See [the cutover runbook](docs/qrcod-24-runware-cutover.md).
+- Paid HD uses Runware. Set `QART_HD_PAUSED=1` to pause new checkout and pending HD preparation. See [the cutover runbook](docs/qrcod-24-runware-cutover.md).
 - `S3_URL` — S3 base URL
 - `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`
 - `STRIPE_API_KEY` / `STRIPE_ENDPOINT_SECRET` — Stripe secret key + webhook signing secret
