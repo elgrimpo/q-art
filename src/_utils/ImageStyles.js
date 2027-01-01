@@ -4,12 +4,12 @@ export const styles = [
   {
     id: RANDOM_STYLE_ID,
     title: "Random",
-    image_url: "/marketing/examples/657c185ec7e41120dabfeff9.png",
+    image_url: "/marketing/catalog/random.webp",
   },
   {
     id: "6a4cfaec4021f21026e477ed",
     title: "Ukiyo-e",
-    image_url: "/marketing/examples/6a4cec90bb83a23ff6eaaa67.png",
+    image_url: "/marketing/catalog/ukiyo-e.webp",
     // Rich landing page — promptIdeas + perfectFor present, so /styles/[slug]
     // renders the fuller template (examples grid pulled live from real
     // generations, prompt-idea chips, "perfect for" cards).
@@ -75,7 +75,7 @@ export const styles = [
   {
     id: "6a4cfaed4021f21026e477ee",
     title: "Expressionism",
-    image_url: "/marketing/examples/657c2e593be54bfd1a349404.png",
+    image_url: "/marketing/catalog/expressionism.webp",
     landingPage: {
       slug: "expressionism-qr-code",
       tagline: "Bold brushstrokes and emotional energy.",
@@ -138,7 +138,7 @@ export const styles = [
   {
     id: "6a4cfaed4021f21026e477ef",
     title: "Low Poly Art",
-    image_url: "/marketing/examples/6a4ce6c0ff04bc3ecf346106.png",
+    image_url: "/marketing/catalog/low-poly-art.webp",
     landingPage: {
       slug: "low-poly-qr-code",
       tagline: "Geometric shapes with modern depth.",
@@ -200,7 +200,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f0",
     title: "Photography",
-    image_url: "/marketing/examples/6a4993712164b64ac00f0754.png",
+    image_url: "/marketing/catalog/photography.webp",
     landingPage: {
       slug: "photography-qr-code",
       tagline: "Realistic scenes with rich detail.",
@@ -263,7 +263,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f2",
     title: "Doodle Art",
-    image_url: "/marketing/examples/674cb8b31008ec6ead2c9531.png",
+    image_url: "/marketing/catalog/doodle-art.webp",
     landingPage: {
       slug: "doodle-art-qr-code",
       tagline: "Playful hand-drawn doodles and icons.",
@@ -328,7 +328,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f3",
     title: "Ink",
-    image_url: "/marketing/examples/6a5eade1087f112b66da5894.png",
+    image_url: "/marketing/catalog/ink.webp",
     landingPage: {
       slug: "ink-qr-code",
       tagline: "Elegant ink wash and expressive linework.",
@@ -390,7 +390,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f4",
     title: "Oil Painting",
-    image_url: "/marketing/examples/6a4cea25bb83a23ff6eaaa61.png",
+    image_url: "/marketing/catalog/oil-painting.webp",
     landingPage: {
       slug: "oil-painting-qr-code",
       tagline: "Rich textures and painterly strokes.",
@@ -452,7 +452,7 @@ export const styles = [
   {
     id: "6a5eb077a3fee5360c2b8518",
     title: "Papercut",
-    image_url: "/marketing/placements/papercut-architecture-design.webp",
+    image_url: "/marketing/catalog/papercut.webp",
     landingPage: {
       slug: "papercut-art-qr-code",
       tagline: "Layered cutouts and intricate silhouette art.",
@@ -515,7 +515,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f6",
     title: "Watercolor",
-    image_url: "/marketing/examples/6a4ce9fdbb83a23ff6eaaa60.png",
+    image_url: "/marketing/catalog/watercolor.webp",
     // Rich landing page — promptIdeas + perfectFor present, so /styles/[slug]
     // renders the fuller template (examples grid pulled live from real
     // generations, prompt-idea chips, "perfect for" cards).
@@ -590,7 +590,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f7",
     title: "Ghibli",
-    image_url: "/marketing/placements/ghibli-travel-nature.webp",
+    image_url: "/marketing/catalog/ghibli.webp",
     // Public-facing copy uses "Whimsical Anime," never "Ghibli"/"Studio
     // Ghibli" — avoids implying official affiliation with the studio.
     // The internal title/id stay "Ghibli" to match the Mongo style_title
@@ -662,7 +662,7 @@ export const styles = [
   {
     id: "6a4cfaee4021f21026e477f8",
     title: "Cyberpunk",
-    image_url: "/marketing/placements/cyberpunk-music-nightlife.webp",
+    image_url: "/marketing/catalog/cyberpunk.webp",
     landingPage: {
       slug: "cyberpunk-qr-code",
       tagline: "Neon lights and futuristic urban vibes.",
@@ -724,7 +724,7 @@ export const styles = [
   {
     id: "6a4cfaef4021f21026e477f9",
     title: "Illustration",
-    image_url: "/marketing/examples/6a4ce04363905bcbb0ff4df2.png",
+    image_url: "/marketing/catalog/illustration.webp",
     landingPage: {
       slug: "illustration-qr-code",
       tagline: "Creative illustrated scenes for any idea.",

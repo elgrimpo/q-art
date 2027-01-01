@@ -100,7 +100,7 @@ export default function GeneratePage() {
           }}
         >
           <Image
-            src="/marketing/examples/6a3dc4f207081d42c13e70f7.png"
+            src="/marketing/catalog/generate.png"
             alt="Example AI-generated QR code artwork"
             fill
             sizes="(max-width: 1024px) 100vw, 70vw"

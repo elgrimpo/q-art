@@ -5,6 +5,7 @@ import { styleGalleryImage, styleStockAssets, useCases } from '../_utils/useCase
 
 test('the public marketing directory contains exactly the curated catalog', () => {
   const requested = new Set([
+    '/marketing/catalog/generate.png',
     ...styles.map(style => style.image_url),
     ...styleStockAssets.map(card => card.imageUrl),
     ...useCases.flatMap(page => page.examples.map(example => styleGalleryImage(example.assetId))),
@@ -25,6 +26,7 @@ test.each(['(main_pages)/generate/page.js', 'opengraph-image.js'])(
     const source = readFileSync('src/app/' + file, 'utf8')
     expect(source).not.toMatch(/qrartimages|amazonaws\.com/)
     const [asset] = source.match(/\/marketing\/[\w/-]+\.png/)
+    expect(asset).toBe('/marketing/catalog/generate.png')
     expect(readFileSync('public' + asset).length).toBeGreaterThan(0)
   }
 )

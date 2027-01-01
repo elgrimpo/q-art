@@ -12,7 +12,7 @@ export const contentType = 'image/png';
 
 export default async function Image() {
   // Rendering can happen at build time, before an HTTP origin is available.
-  const png = await readFile(path.join(process.cwd(), 'public/marketing/examples/6a3dc4f207081d42c13e70f7.png'));
+  const png = await readFile(path.join(process.cwd(), 'public/marketing/catalog/generate.png'));
   const exampleImageUrl = `data:image/png;base64,${png.toString('base64')}`;
 
   return new ImageResponse(
